@@ -6,7 +6,9 @@ import menusRouter from './routes/menus';
 import slidersRouter from './routes/sliders';
 import postBySlugRouter from './routes/postBySlug';
 import productsrouter from './routes/products';
-import productBySlugRouter from './routes/productbyslug'
+import productBySlugRouter from './routes/productbyslug';
+import relatedProductsRouter from './routes/related-products';
+
 const app = express();
 const PORT = process.env.PORT || 3003;
 
@@ -23,6 +25,8 @@ app.use('/sliders', slidersRouter);
 app.use('/posts', postBySlugRouter); 
 app.use('/products', productsrouter); 
 app.use('/productbyslug', productBySlugRouter);
+app.use('/related-products', relatedProductsRouter);
+
 
 app.get('/', (req, res) => {
   res.send('API server is running');
