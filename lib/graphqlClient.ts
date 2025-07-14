@@ -26,5 +26,5 @@ export async function graphqlRequest(query: string, variables: any = {}) {
     console.error('GraphQL fetch failed:', err);
     throw err;
   }
-} 
+}
 
