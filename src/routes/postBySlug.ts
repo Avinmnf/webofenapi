@@ -11,7 +11,7 @@ router.get('/:slug', async (req, res) => {
 
   const query = `
     query PostBySlug($slug: String!) {
-      post(where: { slug: $slug }) {
+      posts(where: { slug: { equals: $slug } }) {
         id
         title
         slug
@@ -34,11 +34,11 @@ router.get('/:slug', async (req, res) => {
   try {
     const data = await graphqlRequest(query, { slug });
 
-    if (!data.post) {
+    if (!data.posts || data.posts.length === 0) {
       return res.status(404).json({ error: 'Post not found' });
     }
 
-    res.json(data.post);
+    res.json(data.posts[0]);
   } catch (error) {
     console.error('Failed to fetch post by slug:', error);
     res.status(500).json({ error: 'Failed to fetch post' });
