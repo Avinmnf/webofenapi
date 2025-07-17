@@ -20,6 +20,8 @@ import productRouter from './routes/product/product';
 import productCategoriesRouter from './routes/product-category/product-category';
 import attributeValueRouter from './routes/attribute-value/attributeValue';
 import attributeRouter from './routes/attribute/attribute';
+import signupRouter from './routes/signup';
+import loginRouter from './routes/login';
 
 const app = express();
 const PORT = process.env.PORT || 3003;
@@ -38,8 +40,11 @@ app.use('/sliders', slidersRouter);
 app.use('/postBySlug', postBySlugRouter);
 app.use('/getorders', getordersRouter);
 app.use('/updateorders', updateordersRouter);
+app.use('/signup', signupRouter);
+app.use('/login', loginRouter);
 
-// protect product-related and order routes with API key middleware
+
+// protect product-related and order routes with API key middleware 
 app.use('/products', apiKeyMiddleware, productsRouter);
 app.use('/productbyslug', apiKeyMiddleware, productBySlugRouter);
 app.use('/related-products', apiKeyMiddleware, relatedProductsRouter);
