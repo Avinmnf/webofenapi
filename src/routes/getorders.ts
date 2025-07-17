@@ -38,7 +38,7 @@ router.get('/', async (req, res) => {
     `;
 
     const data = await graphqlRequest(query);
-
+    console.log('✅ Raw GraphQL response:', data);
     const rawOrders = data.orders || [];
 
     const orders = rawOrders.map((order: any) => ({
@@ -55,11 +55,11 @@ router.get('/', async (req, res) => {
         price: item.price,
         variant: {
           product: {
-            title: item.variant.product.title,
+            title: item?.variant?.product?.title || 'Unknown Product',
           },
-          attributeValues: item.variant.attributeValues.map((av: any) => ({
-            attribute: { name: av.attribute.name },
-            value: av.value,
+          attributeValues: (item?.variant?.attributeValues || []).map((av: any) => ({
+            attribute: { name: av?.attribute?.name || 'Unknown Attribute' },
+            value: av?.value || 'Unknown Value',
           })),
         },
       })),
