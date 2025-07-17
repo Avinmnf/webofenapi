@@ -7,7 +7,7 @@ export function apiKeyMiddleware(req: any, res: any, next: any) {
         return res.status(401).json({ error: 'Missing API key' });
     }
 
-    const expectedKey = generateApiKey(SECRET);
+    const expectedKey = generateApiKey(process.env.API_SECRET_NAME!);
 
     if (clientKey !== expectedKey) {
         return res.status(403).json({ error: 'Invalid API key' });
