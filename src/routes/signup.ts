@@ -37,8 +37,9 @@ router.post('/', async (req, res) => {
         name,
         email,
         password,
-        role: 'client'
+        role: { connect: { name: 'client' } }
       }
+
     });
 
     res.status(201).json({ user: response.createUser, message: 'User created successfully' });

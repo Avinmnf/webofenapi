@@ -38,7 +38,7 @@ router.get('/', async (req, res) => {
     `;
 
     const data = await graphqlRequest(query);
-    console.log('✅ Raw GraphQL response:', data);
+console.log('✅ Raw GraphQL response:', JSON.stringify(data.orders, null, 2));
     const rawOrders = data.orders || [];
 
     const orders = rawOrders.map((order: any) => ({
@@ -69,6 +69,7 @@ router.get('/', async (req, res) => {
   } catch (error: any) {
     console.error('❌ Error fetching orders:', error);
     res.status(500).json({ error: 'Server error fetching orders' });
+    
   }
 });
 

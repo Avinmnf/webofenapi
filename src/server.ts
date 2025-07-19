@@ -22,6 +22,7 @@ import attributeValueRouter from './routes/attribute-value/attributeValue';
 import attributeRouter from './routes/attribute/attribute';
 import signupRouter from './routes/signup';
 import loginRouter from './routes/login';
+import meRouter from './routes/me';
 
 const app = express();
 const PORT = process.env.PORT || 3003;
@@ -42,6 +43,8 @@ app.use('/getorders', getordersRouter);
 app.use('/updateorders', updateordersRouter);
 app.use('/signup', signupRouter);
 app.use('/login', loginRouter);
+app.use('/me', meRouter);
+
 
 
 // protect product-related and order routes with API key middleware 

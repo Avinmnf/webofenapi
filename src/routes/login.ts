@@ -1,53 +1,52 @@
-// routes/auth/login.ts
 import express from 'express';
-import { graphqlRequest } from '../../lib/graphqlClient';
-import bcrypt from 'bcryptjs'; // If your Keystone stores hashed passwords
+import fetch from 'node-fetch'; // or native fetch if available
 const router = express.Router();
+
+const KEYSTONE_GRAPHQL_URL = 'http://localhost:3000/api/graphql';
 
 router.post('/', async (req, res) => {
   const { email, password } = req.body;
 
-  if (!email || !password)
+  if (!email || !password) {
     return res.status(400).json({ message: 'Email and password are required' });
+  }
 
   try {
-    const result = await graphqlRequest(`
-      query ($email: String!) {
-        user(where: { email: $email }) {
+    const graphqlResponse = await fetch(KEYSTONE_GRAPHQL_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: `
+    mutation AuthenticateUser($email: String!, $password: String!) {
+      authenticateUserWithJWT(email: $email, password: $password) {
+        token
+        user {
           id
-          name
           email
-          password
-          role
+          name
+          role {
+            name
+          }
         }
       }
-    `, { email });
+    }
+  `,
+        variables: { email, password },
+      }),
 
-    const user = result?.user;
-
-    if (!user)
-      return res.status(401).json({ message: 'Invalid credentials' });
-
-    const isMatch = await bcrypt.compare(password, user.password);
-
-    if (!isMatch)
-      return res.status(401).json({ message: 'Invalid credentials' });
-
-    // Optional: Generate and send token/cookie here
-
-    res.json({
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role
-      },
-      message: 'Login successful'
     });
 
-  } catch (err) {
-    console.error('Login error:', err);
-    res.status(500).json({ message: 'Server error during login' });
+    const json = await graphqlResponse.json();
+    console.log('Login response from Keystone:', JSON.stringify(json, null, 2));
+
+    if (json.errors || !json.data?.authenticateUserWithJWT) {
+      return res.status(401).json({ message: 'Invalid credentials', errors: json.errors });
+    }
+
+    return res.json(json.data.authenticateUserWithJWT);
+  } catch (error) {
+    console.error('Login error:', error);
+    return res.status(500).json({ message: 'Internal server error' });
   }
 });
 
