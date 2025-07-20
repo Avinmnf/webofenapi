@@ -21,8 +21,9 @@ import productCategoriesRouter from './routes/product-category/product-category'
 import attributeValueRouter from './routes/attribute-value/attributeValue';
 import attributeRouter from './routes/attribute/attribute';
 import signupRouter from './routes/signup';
-import loginRouter from './routes/login';
 import meRouter from './routes/me';
+import authRouter from './routes/auth';
+
 
 const app = express();
 const PORT = process.env.PORT || 3003;
@@ -42,8 +43,9 @@ app.use('/postBySlug', postBySlugRouter);
 app.use('/getorders', getordersRouter);
 app.use('/updateorders', updateordersRouter);
 app.use('/signup', signupRouter);
-app.use('/login', loginRouter);
 app.use('/me', meRouter);
+app.use('/auth', authRouter);
+
 
 
 
