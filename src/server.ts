@@ -1,12 +1,11 @@
 import dotenv from 'dotenv';
 dotenv.config();
-
+import cookieParser from 'cookie-parser';
 import express from 'express';
 import cors from 'cors';
 import { apiKeyMiddleware } from '../middleware/apiKeyMiddleware';
-
 import postsRouter from './routes/posts';
-import postCategoriesRouter from './routes/categories'; // renamed
+import postCategoriesRouter from './routes/categories';
 import menusRouter from './routes/menus';
 import slidersRouter from './routes/sliders';
 import postBySlugRouter from './routes/postBySlug';
@@ -23,9 +22,11 @@ import attributeRouter from './routes/attribute/attribute';
 import signupRouter from './routes/signup';
 import meRouter from './routes/me';
 import authRouter from './routes/auth';
+import userorderRouter from'./routes/userorders';
 
 
 const app = express();
+app.use(cookieParser());
 const PORT = process.env.PORT || 3003;
 
 app.use(cors({
@@ -45,6 +46,7 @@ app.use('/updateorders', updateordersRouter);
 app.use('/signup', signupRouter);
 app.use('/me', meRouter);
 app.use('/auth', authRouter);
+app.use('/userorders', userorderRouter);
 
 
 

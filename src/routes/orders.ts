@@ -1,13 +1,29 @@
 import express, { Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
 import { graphqlRequest } from '../../lib/graphqlClient';
 
 const router = express.Router();
+const secret = process.env.AUTH_SECRET;
 
 type StockTransaction = {
   quantity?: number;
 };
 
 router.post('/', async (req: Request, res: Response) => {
+  const token = req.cookies.token;
+  if (!token) {
+    return res.status(401).json({ error: 'Not logged in' });
+  }
+
+  let userId: string;
+  try {
+    const decoded = jwt.verify(token, secret!) as { userId: string };
+    userId = decoded.userId;
+    console.log('Decoded JWT:', decoded);
+  } catch (err) {
+    return res.status(401).json({ error: 'Invalid token' });
+  }
+
   const {
     customerName,
     customerPhone,
@@ -57,7 +73,7 @@ router.post('/', async (req: Request, res: Response) => {
       totalPrice += item.quantity * priceToUse;
     }
 
-    // 1. Create the Order
+    // 1. Create the Order and connect it to the user
     const createOrderMutation = `
       mutation ($data: OrderCreateInput!) {
         createOrder(data: $data) {
@@ -73,6 +89,7 @@ router.post('/', async (req: Request, res: Response) => {
         address,
         totalPrice,
         status: 'pending',
+        user: { connect: { id: userId } },
       },
     });
 
@@ -116,6 +133,8 @@ router.post('/', async (req: Request, res: Response) => {
     }
 
     res.status(200).json({ success: true, orderId });
+    console.log('Cookies:', req.cookies);
+
   } catch (err) {
     console.error('Order error:', err);
     res.status(500).json({ error: 'Internal server error' });

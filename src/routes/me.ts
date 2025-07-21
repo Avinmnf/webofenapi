@@ -1,59 +1,42 @@
+// routes/auth/me.ts
 import express from 'express';
 import jwt from 'jsonwebtoken';
-import fetch from 'node-fetch';
+import dotenv from 'dotenv';
+import { graphqlRequest } from '../../lib/graphqlClient';
 
+dotenv.config();
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'your_super_secret_jwt_key_here';
-const KEYSTONE_GRAPHQL_URL = 'http://localhost:3000/api/graphql';
+const secret = process.env.AUTH_SECRET;
 
 router.get('/', async (req, res) => {
-  const authHeader = req.headers.authorization;
+  const token = req.cookies.token;
 
-  if (!authHeader?.startsWith('Bearer ')) {
-    return res.status(401).json({ message: 'Unauthorized' });
-  }
-
-  const token = authHeader.split(' ')[1];
+  if (!token) return res.status(401).json({ message: 'Not logged in' });
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
-
-    // Fetch user info from Keystone by userId
-    const graphqlResponse = await fetch(KEYSTONE_GRAPHQL_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        query: `
-          query GetUser($id: ID!) {
-            User(where: { id: $id }) {
-              id
-              email
-              name
-              role {
-                name
-              }
-            }
+    console.log('Token from cookie:', token);
+    const decoded = jwt.verify(token, secret!) as { userId: string };
+    const query = `
+      query GetUser($id: ID!) {
+        user(where: { id: $id }) {
+          id
+          name
+          email
+          role
+          {
+          id
+          name
           }
-        `,
-        variables: { id: decoded.userId },
-      }),
-    });
+        }
+      }
+    `;
 
-    const json = await graphqlResponse.json();
+    const data = await graphqlRequest(query, { id: decoded.userId });
+    if (!data.user) return res.status(404).json({ message: 'User not found' });
 
-    if (!json.data.User) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-
-    return res.json({
-      id: json.data.User.id,
-      email: json.data.User.email,
-      name: json.data.User.name,
-      role: json.data.User.role?.name ?? null,
-    });
-  } catch (error) {
-    console.error('Error verifying token:', error);
-    return res.status(401).json({ message: 'Invalid or expired token' });
+    return res.json({ user: data.user });
+  } catch (err) {
+    return res.status(401).json({ message: 'Invalid token' });
   }
 });
 
