@@ -47,15 +47,12 @@ app.use('/signup', signupRouter);
 app.use('/me', meRouter);
 app.use('/auth', authRouter);
 app.use('/userorders', userorderRouter);
-
-
-
+app.use('/orders', ordersRouter);
 
 // protect product-related and order routes with API key middleware 
 app.use('/products', apiKeyMiddleware, productsRouter);
 app.use('/productbyslug', apiKeyMiddleware, productBySlugRouter);
 app.use('/related-products', apiKeyMiddleware, relatedProductsRouter);
-app.use('/orders', apiKeyMiddleware, ordersRouter);
 
 
 app.use('/product', apiKeyMiddleware, productRouter);

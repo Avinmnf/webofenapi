@@ -1,7 +1,9 @@
 import express, { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { graphqlRequest } from '../../lib/graphqlClient';
+import dotenv from 'dotenv';
 
+dotenv.config();
 const router = express.Router();
 const secret = process.env.AUTH_SECRET;
 
@@ -11,6 +13,7 @@ type StockTransaction = {
 
 router.post('/', async (req: Request, res: Response) => {
   const token = req.cookies.token;
+    console.log('Token from cookie:', token);
   if (!token) {
     return res.status(401).json({ error: 'Not logged in' });
   }
