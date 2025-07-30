@@ -1,58 +1,58 @@
-import express from 'express';
-import cookieParser from 'cookie-parser';
-import { graphqlRequest } from '../../lib/graphqlClient';
+  import express from 'express';
+  import cookieParser from 'cookie-parser';
+  import { graphqlRequest } from '../../lib/graphqlClient';
 
-const router = express.Router();
-router.use(cookieParser());
-router.use(express.json());
+  const router = express.Router();
+  router.use(cookieParser());
+  router.use(express.json());
 
-const JWT_SECRET = process.env.JWT_SECRET;
+  const JWT_SECRET = process.env.JWT_SECRET;
 
-router.post('/login', async (req, res) => {
-  const { email, password } = req.body;
+  router.post('/login', async (req, res) => {
+    const { email, password } = req.body;
 
-  const mutation = `
-    mutation($email: String!, $password: String!) {
-      authenticateUserWithJWT(email: $email, password: $password) {
-        token
-        user {
-          id
-          name
-          email
-          role {
+    const mutation = `
+      mutation($email: String!, $password: String!) {
+        authenticateUserWithJWT(email: $email, password: $password) {
+          token
+          user {
             id
             name
+            email
+            role {
+              id
+              name
+            }
           }
         }
       }
+    `;
+
+    try {
+      const data = await graphqlRequest(mutation, { email, password });
+
+      if (!data?.authenticateUserWithJWT) {
+        return res.status(401).json({ error: 'Invalid credentials' });
+      }
+
+      const { token, user } = data.authenticateUserWithJWT;
+
+      res.cookie('token', token, {
+        httpOnly: true,
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      });
+
+      res.json({ user });
+    } catch (err) {
+      console.error('Login error:', err);
+      res.status(500).json({ error: 'Login failed' });
     }
-  `;
+  });
 
-  try {
-    const data = await graphqlRequest(mutation, { email, password });
+  // log out handler — clears the token cookie
+  router.post('/logout', (req, res) => {
+    res.clearCookie('token');
+    res.json({ message: 'Logged out successfully' });
+  });
 
-    if (!data?.authenticateUserWithJWT) {
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
-
-    const { token, user } = data.authenticateUserWithJWT;
-
-    res.cookie('token', token, {
-      httpOnly: true,
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    });
-
-    res.json({ user });
-  } catch (err) {
-    console.error('Login error:', err);
-    res.status(500).json({ error: 'Login failed' });
-  }
-});
-
-// log out handler — clears the token cookie
-router.post('/logout', (req, res) => {
-  res.clearCookie('token');
-  res.json({ message: 'Logged out successfully' });
-});
-
-export default router;
+  export default router;

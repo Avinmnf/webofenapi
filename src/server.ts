@@ -23,7 +23,7 @@ import signupRouter from './routes/signup';
 import meRouter from './routes/me';
 import authRouter from './routes/auth';
 import userorderRouter from'./routes/userorders';
-
+import commentsRouter from './routes/comments'
 
 const app = express();
 app.use(cookieParser());
@@ -53,8 +53,7 @@ app.use('/orders', ordersRouter);
 app.use('/products', apiKeyMiddleware, productsRouter);
 app.use('/productbyslug', apiKeyMiddleware, productBySlugRouter);
 app.use('/related-products', apiKeyMiddleware, relatedProductsRouter);
-
-
+app.use('/comments', apiKeyMiddleware, commentsRouter);
 app.use('/product', apiKeyMiddleware, productRouter);
 app.use('/product-categories', apiKeyMiddleware, productCategoriesRouter);
 app.use('/attribute-values', apiKeyMiddleware, attributeValueRouter);
