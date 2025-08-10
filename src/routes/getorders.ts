@@ -1,9 +1,9 @@
-import express from 'express';
-import { graphqlRequest } from '../../lib/graphqlClient';
+import express from "express";
+import { graphqlRequest } from "../../lib/graphqlClient";
 
 const router = express.Router();
 
-router.get('/', async (req, res) => {
+router.get("/", async (req, res) => {
   try {
     const query = `
       query {
@@ -22,6 +22,7 @@ router.get('/', async (req, res) => {
             variant {
               id
               product {
+              id
                 title
               }
               attributeValues {
@@ -38,7 +39,10 @@ router.get('/', async (req, res) => {
     `;
 
     const data = await graphqlRequest(query);
-    console.log('✅ Raw GraphQL response:', JSON.stringify(data.orders, null, 2));
+    console.log(
+      "✅ Raw GraphQL response:",
+      JSON.stringify(data.orders, null, 2)
+    );
     const rawOrders = data.orders || [];
 
     const orders = rawOrders.map((order: any) => ({
@@ -55,21 +59,22 @@ router.get('/', async (req, res) => {
         price: item.price,
         variant: {
           product: {
-            title: item?.variant?.product?.title || 'Unknown Product',
+            title: item?.variant?.product?.title || "Unknown Product",
           },
-          attributeValues: (item?.variant?.attributeValues || []).map((av: any) => ({
-            attribute: { name: av?.attribute?.name || 'Unknown Attribute' },
-            value: av?.value || 'Unknown Value',
-          })),
+          attributeValues: (item?.variant?.attributeValues || []).map(
+            (av: any) => ({
+              attribute: { name: av?.attribute?.name || "Unknown Attribute" },
+              value: av?.value || "Unknown Value",
+            })
+          ),
         },
       })),
     }));
 
     res.json({ orders });
   } catch (error: any) {
-    console.error('❌ Error fetching orders:', error);
-    res.status(500).json({ error: 'Server error fetching orders' });
-
+    console.error("❌ Error fetching orders:", error);
+    res.status(500).json({ error: "Server error fetching orders" });
   }
 });
 

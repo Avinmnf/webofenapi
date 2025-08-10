@@ -15,15 +15,14 @@ import relatedProductsRouter from './routes/related-products';
 import ordersRouter from './routes/orders';
 import updateordersRouter from './routes/updateorders';
 import getordersRouter from './routes/getorders';
-import productRouter from './routes/product/product';
-import productCategoriesRouter from './routes/product-category/product-category';
-import attributeValueRouter from './routes/attribute-value/attributeValue';
-import attributeRouter from './routes/attribute/attribute';
 import signupRouter from './routes/signup';
 import meRouter from './routes/me';
 import authRouter from './routes/auth';
 import userorderRouter from'./routes/userorders';
 import commentsRouter from './routes/comments'
+import getcommentsRouter from './routes/getcomments'
+import hasBoughtProductRouter from './routes/hasBoughtProduct'
+import ratingsRouter from './routes/ratings'
 
 const app = express();
 app.use(cookieParser());
@@ -48,16 +47,16 @@ app.use('/me', meRouter);
 app.use('/auth', authRouter);
 app.use('/userorders', userorderRouter);
 app.use('/orders', ordersRouter);
+app.use('/comments', commentsRouter);
+app.use('/getcomments', getcommentsRouter);
+app.use('/hasBoughtProduct', hasBoughtProductRouter);
+app.use('/ratings', ratingsRouter);
 
 // protect product-related and order routes with API key middleware 
 app.use('/products', apiKeyMiddleware, productsRouter);
 app.use('/productbyslug', apiKeyMiddleware, productBySlugRouter);
 app.use('/related-products', apiKeyMiddleware, relatedProductsRouter);
-app.use('/comments', apiKeyMiddleware, commentsRouter);
-app.use('/product', apiKeyMiddleware, productRouter);
-app.use('/product-categories', apiKeyMiddleware, productCategoriesRouter);
-app.use('/attribute-values', apiKeyMiddleware, attributeValueRouter);
-app.use('/attributes', apiKeyMiddleware, attributeRouter);
+
 
 app.get('/', (req, res) => {
   res.send('API server is running');
