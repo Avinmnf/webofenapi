@@ -3,7 +3,7 @@ import fetch from "node-fetch";
 
 const router = Router();
 
-const GRAPHQL_URL = process.env.GRAPHQL_URL || "http://localhost:3000/api/graphql";
+const GRAPHQL_URL = process.env.NEXT_PUBLIC_GRAPHQL_URL || "http://localhost:3000/api/graphql";
 
 // GET /comments?contentType=post&pageSlug=my-slug
 router.get("/", async (req, res) => {

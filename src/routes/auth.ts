@@ -1,4 +1,6 @@
-  import express from 'express';
+  
+//src/routes/auth.ts  
+import express from 'express';
   import cookieParser from 'cookie-parser';
   import { graphqlRequest } from '../../lib/graphqlClient';
 
@@ -36,6 +38,10 @@
       }
 
       const { token, user } = data.authenticateUserWithJWT;
+
+      if (user.role?.name.toLowerCase() !== "client") {
+        return res.status(403).json({ error: "ورود ناموفق بود" })
+      }
 
       res.cookie('token', token, {
         httpOnly: true,
