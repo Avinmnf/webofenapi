@@ -4,6 +4,9 @@ import jwt from "jsonwebtoken";
 import { graphqlRequest } from "../../lib/graphqlClient";
 
 const router = express.Router();
+const NEXT_PUBLIC_CMS_API = process.env.NEXT_PUBLIC_CMS_API || "http://localhost:3003";
+
+
 
 const CREATE_COMMENT_NO_PARENT = `
   mutation CreateComment(
@@ -70,8 +73,8 @@ const CREATE_COMMENT_WITH_PARENT_AND_ORDERITEM = `
     $body: String!
     $contentType: String!
     $pageSlug: String!
-    $parentId: ID
-    $orderItemId: ID
+    $parent: CommentRelateToOneForCreateInput
+    $orderItem: OrderItemRelateToOneForCreateInput
   ) {
     createComment(
       data: {
@@ -82,8 +85,8 @@ const CREATE_COMMENT_WITH_PARENT_AND_ORDERITEM = `
         contentType: $contentType
         pageSlug: $pageSlug
         status: "pending"
-        parent: $parentId ? { connect: { id: $parentId } } : null
-        orderItem: $orderItemId ? { connect: { id: $orderItemId } } : null
+        parent: $parent
+        orderItem: $orderItem
       }
     ) {
       id
@@ -97,27 +100,29 @@ const CREATE_COMMENT_WITH_PARENT_AND_ORDERITEM = `
 
 // Query to check existing comments for a given order item
 const CHECK_COMMENT_BY_ORDERITEM = `
-  query CommentsByOrderItem($orderItemId: ID!) {
-    comments(where: { orderItem: { id: $orderItemId } }) {
-      id
-    }
+query CommentsByOrderItem($orderItemId: IDFilter!) {
+  comments(where: { orderItem: { id: $orderItemId } }) {
+    id
   }
+}
+
 `;
 
 // Query to get the latest order items for a user and product
 const GET_LATEST_ORDERITEM = `
-  query GetLatestOrderItem($userId: ID!, $productId: ID!) {
-    orders(
-      where: { user: { id: $userId } }
-      orderBy: { createdAt: desc }
-      take: 10
-    ) {
+query GetLatestOrderItem($userId: IDFilter!, $productId: IDFilter!) {
+  orders(
+    where: { user: { id: $userId }, items: { some: { variant: { product: { id: $productId } } } } }
+    orderBy: { createdAt: desc }
+    take: 10
+  ) {
+    id
+    items(where: { variant: { product: { id: $productId } } }) {
       id
-      items(where: { variant: { product: { id: $productId } } }) {
-        id
-      }
     }
   }
+}
+
 `;
 
 router.post("/", async (req, res) => {
@@ -141,7 +146,9 @@ router.post("/", async (req, res) => {
   }
 
   if (contentType === "product" && !productId) {
-    return res.status(400).json({ error: "Missing productId for product comment" });
+    return res
+      .status(400)
+      .json({ error: "Missing productId for product comment" });
   }
 
   const token = req.cookies?.token;
@@ -157,7 +164,9 @@ router.post("/", async (req, res) => {
     if (contentType === "product") {
       // Verify user purchased product
       const productCheck = await fetch(
-        `http://localhost:3003/hasBoughtProduct?productId=${encodeURIComponent(String(productId))}`,
+        `${NEXT_PUBLIC_CMS_API}/hasBoughtProduct?productId=${encodeURIComponent(
+          String(productId)
+        )}`,
         {
           headers: { Cookie: req.headers.cookie || "" },
         }
@@ -165,18 +174,22 @@ router.post("/", async (req, res) => {
 
       if (!productCheck.ok) {
         const errText = await productCheck.text();
-        return res.status(500).json({ error: `Purchase check failed: ${errText}` });
+        return res
+          .status(500)
+          .json({ error: `Purchase check failed: ${errText}` });
       }
 
       const productData = await productCheck.json();
       if (!productData?.hasBought) {
-        return res.status(403).json({ error: "You must have purchased this product to comment." });
+        return res
+          .status(403)
+          .json({ error: "You must have purchased this product to comment." });
       }
 
       // Get latest order item for this user and product
       const orderItemsData = await graphqlRequest(GET_LATEST_ORDERITEM, {
-        userId,
-        productId,
+        userId: { equals: userId },
+        productId: { equals: productId },
       });
 
       // Flatten and pick first order item from latest orders
@@ -190,16 +203,24 @@ router.post("/", async (req, res) => {
       }
 
       if (!latestOrderItemId) {
-        return res.status(400).json({ error: "No valid order item found to comment on." });
+        return res
+          .status(400)
+          .json({ error: "No valid order item found to comment on." });
       }
 
       // Check if comment already exists for that order item
-      const existingCommentsData = await graphqlRequest(CHECK_COMMENT_BY_ORDERITEM, {
-        orderItemId: latestOrderItemId,
-      });
+      const existingCommentsData = await graphqlRequest(
+        CHECK_COMMENT_BY_ORDERITEM,
+        {
+          orderItemId: { equals: latestOrderItemId },
+        }
+      );
 
       if (existingCommentsData?.comments?.length > 0) {
-        return res.status(403).json({ error: "You have already commented for your latest purchase of this product." });
+        return res.status(403).json({
+          error:
+            "You have already commented for your latest purchase of this product.",
+        });
       }
 
       // Add orderItemId to variables for mutation
@@ -210,8 +231,10 @@ router.post("/", async (req, res) => {
         body,
         contentType,
         pageSlug,
-        parentId: parentId || null,
-        orderItemId: latestOrderItemId,
+        parent: parentId ? { connect: { id: parentId } } : null,
+        orderItem: latestOrderItemId
+          ? { connect: { id: latestOrderItemId } }
+          : null,
       };
 
       // Use mutation with optional parent and orderItem

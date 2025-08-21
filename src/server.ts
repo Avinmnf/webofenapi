@@ -23,15 +23,21 @@ import commentsRouter from './routes/comments'
 import getcommentsRouter from './routes/getcomments'
 import hasBoughtProductRouter from './routes/hasBoughtProduct'
 import ratingsRouter from './routes/ratings'
+import ratingsaverageRouter from './routes/ratings-average'
+import couponsRouter from './routes/coupons'
 
 const app = express();
 app.use(cookieParser());
 const PORT = process.env.PORT || 3003;
 
 app.use(cors({
-  origin: ['http://localhost:3001', 'http://localhost:3002'],
+  origin: [
+    process.env.NEXT_PUBLIC_WEBOFEN || 'http://localhost:3002',
+    process.env.NEXT_PUBLIC_CMS_API || 'http://localhost:3001'
+  ],
   credentials: true,
 }));
+
 app.use(express.json());
 
 // public routes (no API key required)
@@ -51,6 +57,8 @@ app.use('/comments', commentsRouter);
 app.use('/getcomments', getcommentsRouter);
 app.use('/hasBoughtProduct', hasBoughtProductRouter);
 app.use('/ratings', ratingsRouter);
+app.use('/ratings-average', ratingsaverageRouter);
+app.use('/coupons', couponsRouter);
 
 // protect product-related and order routes with API key middleware 
 app.use('/products', apiKeyMiddleware, productsRouter);
