@@ -32,8 +32,8 @@ const PORT = process.env.PORT || 3003;
 
 app.use(cors({
   origin: [
-    process.env.NEXT_PUBLIC_WEBOFEN || 'http://localhost:3002',
-    process.env.NEXT_PUBLIC_CMS_API || 'http://localhost:3001'
+    'http://localhost:3002',
+    'http://localhost:3001'
   ],
   credentials: true,
 }));
