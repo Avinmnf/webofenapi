@@ -12,5 +12,5 @@ COPY . .
 ENV PORT=3000
 EXPOSE 3000
 
-# اگر ورودی‌ات مثلاً src/index.ts است اصلاح کن
-CMD ["npx", "tsx", "src/server.ts"]
+
+CMD ["npx", "tsx", "src/index.ts"]
