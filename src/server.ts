@@ -34,20 +34,38 @@ app.use(cookieParser());
 const PORT = process.env.PORT || 3003;
 
 const allowedOrigins = [
-    process.env.NEXT_PUBLIC_WEBOFEN || 'http://localhost:3002',
-    process.env.NEXT_PUBLIC_CMS_API || 'http://localhost:3001'
+  process.env.NEXT_PUBLIC_WEBOFEN || "http://localhost:3002",
+  process.env.NEXT_PUBLIC_CMS_API || "http://localhost:3001",
 ];
 
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
-    }
-  },
-  credentials: true,
-}));
+// Add localhost fallbacks
+const localhostOrigins = [
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://localhost:3002",
+  "http://127.0.0.1:3000",
+  "http://127.0.0.1:3001",
+  "http://127.0.0.1:3002",
+];
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (
+        !origin || // allow non-browser requests (e.g. Postman, curl)
+        allowedOrigins.includes(origin) ||
+        localhostOrigins.includes(origin)
+      ) {
+        callback(null, true);
+      } else {
+        console.error("❌ Blocked by CORS:", origin);
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
+    credentials: true,
+  })
+);
+
 
 
 app.use(express.json());
