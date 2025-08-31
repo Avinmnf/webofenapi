@@ -13,4 +13,4 @@ ENV PORT=3000
 EXPOSE 3000
 
 
-CMD ["npx", "tsx", "src/index.ts"]
+CMD ["npx", "tsx", "src/server.ts"]
