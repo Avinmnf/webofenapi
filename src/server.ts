@@ -27,7 +27,7 @@ import ratingsaverageRouter from './routes/ratings-average'
 import couponsRouter from './routes/coupons'
 import postratingsRouter from './routes/post-ratings'
 import pagesviewRouter from './routes/pages-view'
-import pagesviewreportRouter from './routes/pages-view-report'
+import getpagesviewsRouter from './routes/get-pages-view'
 
 const app = express();
 app.use(cookieParser());
@@ -49,22 +49,22 @@ app.use('/blog-categories', postCategoriesRouter);
 app.use('/menus', menusRouter);
 app.use('/sliders', slidersRouter);
 app.use('/postBySlug', apiKeyMiddleware, postBySlugRouter);
-app.use('/getorders', apiKeyMiddleware, getordersRouter);
-app.use('/updateorders', apiKeyMiddleware, updateordersRouter);
+app.use('/getorders', getordersRouter);
+app.use('/updateorders', updateordersRouter);
 app.use('/signup', signupRouter);
-app.use('/me', meRouter);
-app.use('/auth', authRouter);
+app.use('/me', apiKeyMiddleware, meRouter);
+app.use('/auth', apiKeyMiddleware, authRouter);
 app.use('/userorders', userorderRouter);
-app.use('/orders', ordersRouter);
-app.use('/comments', commentsRouter);
+app.use('/orders', apiKeyMiddleware, ordersRouter);
+app.use('/comments', apiKeyMiddleware, commentsRouter);
 app.use('/getcomments', getcommentsRouter);
 app.use('/hasBoughtProduct', hasBoughtProductRouter);
-app.use('/ratings', ratingsRouter);
+app.use('/ratings', apiKeyMiddleware, ratingsRouter);
 app.use('/ratings-average', ratingsaverageRouter);
 app.use('/coupons', couponsRouter);
-app.use('/post-ratings', postratingsRouter);
+app.use('/post-ratings', apiKeyMiddleware, postratingsRouter);
 app.use('/pages-view', pagesviewRouter);
-app.use('/pages-view-report', pagesviewreportRouter);
+app.use('/get-pages-views', getpagesviewsRouter);
 
 // protect product-related and order routes with API key middleware 
 app.use('/products', apiKeyMiddleware, productsRouter);

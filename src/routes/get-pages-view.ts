@@ -1,4 +1,4 @@
-// pages/api/get-page-views.ts
+// src/routes/get-pages-view.ts
 import express from "express";
 import { graphqlRequest } from "../../lib/graphqlClient";
 
@@ -7,10 +7,9 @@ const router = express.Router();
 router.get("/", async (req, res) => {
   try {
     const { slug } = req.query;
-
     const query = `
       query GetPageViews($where: PageViewWhereInput) {
-        pageViews(where: $where, sort: "viewedAt_DESC") {
+        pageViews(where: $where) {
           id
           url
           title
@@ -20,14 +19,11 @@ router.get("/", async (req, res) => {
     `;
 
     const variables: Record<string, any> = {};
-
     if (slug) {
-      // Assuming your PageView has a "url" field storing /posts/slug or similar
       variables.where = { url: { equals: `/posts/${slug}` } };
     }
 
     const data = await graphqlRequest(query, variables);
-
     res.json(data.pageViews);
   } catch (err) {
     console.error("Error fetching page views:", err);
