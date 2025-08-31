@@ -6,7 +6,7 @@ import { graphqlRequest } from '../../lib/graphqlClient';
 
 dotenv.config();
 const router = express.Router();
-const secret = process.env.AUTH_SECRET;
+const secret = process.env.JWT_SECRET;
 
 router.get('/', async (req, res) => {
   const token = req.cookies.token;
