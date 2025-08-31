@@ -34,9 +34,8 @@ app.use(cookieParser());
 const PORT = process.env.PORT || 3003;
 
 const allowedOrigins = [
-  'http://localhost:3002',
-  'http://localhost:3001',
-  'https://cms.webofen.com'
+    process.env.NEXT_PUBLIC_WEBOFEN || 'http://localhost:3002',
+    process.env.NEXT_PUBLIC_CMS_API || 'http://localhost:3001'
 ];
 
 app.use(cors({
