@@ -33,13 +33,23 @@ const app = express();
 app.use(cookieParser());
 const PORT = process.env.PORT || 3003;
 
+const allowedOrigins = [
+  'http://localhost:3002',
+  'http://localhost:3001',
+  'https://cms.webofen.com'
+];
+
 app.use(cors({
-  origin: [
-    'http://localhost:3002',
-    'http://localhost:3001'
-  ],
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
   credentials: true,
 }));
+
 
 app.use(express.json());
 
