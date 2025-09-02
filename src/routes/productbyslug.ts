@@ -9,7 +9,6 @@ type Variant = {
   prices: { amount: number; priceType: string; createdAt: string }[];
   stockTransactions: { quantity: number; type: string }[];
   ratings?: { value: number }[];
-  _ratingsMeta?: { count: number };
   stock: number;
   price: number;
   ratingsCount: number;
@@ -36,7 +35,7 @@ router.get("/:slug", async (req, res) => {
     slug = decodeURIComponent(req.params.slug);
     console.log("📌 Decoded slug:", slug);
   } catch (err) {
-    console.error("❌ Invalid slug, failed to decode:", req.params.slug, err);
+    console.error("❌ Invalid slug:", req.params.slug, err);
     return res.status(400).json({ error: "Invalid slug" });
   }
 
@@ -52,33 +51,13 @@ router.get("/:slug", async (req, res) => {
           imageUrl
           galleryUrls
           createdAt
-          category {
-            id
-            title
-          }
+          category { id title }
           variants {
             id
-            attributeValues {
-              value
-              attribute {
-                name
-              }
-            }
-            prices {
-              amount
-              priceType
-              createdAt
-            }
-            stockTransactions {
-              quantity
-              type
-            }
-            ratings {
-              value
-            }
-            _ratingsMeta {
-              count
-            }
+            attributeValues { value attribute { name } }
+            prices { amount priceType createdAt }
+            stockTransactions { quantity type }
+            ratings { value }
           }
         }
       }
@@ -96,10 +75,12 @@ router.get("/:slug", async (req, res) => {
     }
 
     const variants: Variant[] = (productData.variants || []).map((v: any) => {
+      // Calculate total stock
       const stock: number = Array.isArray(v.stockTransactions)
         ? v.stockTransactions.reduce((sum: number, tx: any) => sum + (tx.quantity ?? 0), 0)
         : 0;
 
+      // Get the latest regular price
       const price: number =
         Array.isArray(v.prices)
           ? v.prices
@@ -108,29 +89,24 @@ router.get("/:slug", async (req, res) => {
               .map((p: any) => p.amount ?? 0)[0] ?? 0
           : 0;
 
-      const ratingsCount: number = v._ratingsMeta?.count ?? 0;
+      // Ratings values and count
       const ratingsValues: number[] = Array.isArray(v.ratings)
         ? v.ratings.map((r: any) => r.value ?? 0)
         : [];
+      const ratingsCount: number = ratingsValues.length;
 
-      return {
-        ...v,
-        stock,
-        price,
-        ratingsCount,
-        ratingsValues,
-      };
+      return { ...v, stock, price, ratingsCount, ratingsValues };
     });
 
-    const product: Product = {
-      ...productData,
-      variants,
-    };
+    const product: Product = { ...productData, variants };
 
     return res.json({ product });
   } catch (err: any) {
     console.error("❌ Server error fetching product by slug:", err.message, err.stack);
-    return res.status(500).json({ error: "Server error fetching product", details: err.message });
+    return res.status(500).json({
+      error: "Server error fetching product",
+      details: err.message,
+    });
   }
 });
 
