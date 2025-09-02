@@ -8,11 +8,8 @@ type Variant = {
   attributeValues: { value: string; attribute: { name: string } }[];
   prices: { amount: number; priceType: string; createdAt: string }[];
   stockTransactions: { quantity: number; type: string }[];
-  ratings?: { value: number }[];
   stock: number;
   price: number;
-  ratingsCount: number;
-  ratingsValues: number[];
 };
 
 type Product = {
@@ -57,7 +54,6 @@ router.get("/:slug", async (req, res) => {
             attributeValues { value attribute { name } }
             prices { amount priceType createdAt }
             stockTransactions { quantity type }
-            ratings { value }
           }
         }
       }
@@ -75,12 +71,10 @@ router.get("/:slug", async (req, res) => {
     }
 
     const variants: Variant[] = (productData.variants || []).map((v: any) => {
-      // Calculate total stock
       const stock: number = Array.isArray(v.stockTransactions)
         ? v.stockTransactions.reduce((sum: number, tx: any) => sum + (tx.quantity ?? 0), 0)
         : 0;
 
-      // Get the latest regular price
       const price: number =
         Array.isArray(v.prices)
           ? v.prices
@@ -89,13 +83,7 @@ router.get("/:slug", async (req, res) => {
               .map((p: any) => p.amount ?? 0)[0] ?? 0
           : 0;
 
-      // Ratings values and count
-      const ratingsValues: number[] = Array.isArray(v.ratings)
-        ? v.ratings.map((r: any) => r.value ?? 0)
-        : [];
-      const ratingsCount: number = ratingsValues.length;
-
-      return { ...v, stock, price, ratingsCount, ratingsValues };
+      return { ...v, stock, price };
     });
 
     const product: Product = { ...productData, variants };
