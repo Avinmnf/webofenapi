@@ -58,9 +58,14 @@ import express from 'express';
   });
 
   // log out handler — clears the token cookie
-  router.post('/logout', (req, res) => {
-    res.clearCookie('token');
-    res.json({ message: 'Logged out successfully' });
+router.post('/logout', (req, res) => {
+  res.clearCookie('token', {
+    httpOnly: true,
+    sameSite: 'lax',
+        secure: true,
   });
+  res.json({ message: 'Logged out successfully' });
+});
+
 
   export default router;
