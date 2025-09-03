@@ -1,18 +1,17 @@
-import express from "express";
-import jwt from "jsonwebtoken";
-import { graphqlRequest } from "../../lib/graphqlClient";
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { graphqlRequest } from '../../lib/graphqlClient';
 
 const router = express.Router();
-const secret = process.env.AUTH_SECRET; // must match auth.ts
-if (!secret) throw new Error("AUTH_SECRET env variable not set");
+const JWT_SECRET = process.env.AUTH_SECRET;
+if (!JWT_SECRET) throw new Error('AUTH_SECRET env variable not set');
 
-router.get("/", async (req, res) => {
+router.get('/', async (req, res) => {
   const token = req.cookies.token;
-  if (!token) return res.status(401).json({ message: "Not logged in" });
+  if (!token) return res.status(401).json({ message: 'Not logged in' });
 
   try {
-    // verify using the SAME secret from auth.ts
-    const decoded = jwt.verify(token, secret) as { userId: string };
+    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
     const userId = decoded.userId;
 
     const query = `
@@ -30,13 +29,12 @@ router.get("/", async (req, res) => {
     `;
 
     const data = await graphqlRequest(query, { id: userId });
+    if (!data.user) return res.status(404).json({ message: 'User not found' });
 
-    if (!data.user) return res.status(404).json({ message: "User not found" });
-
-    return res.json({ user: data.user });
+    res.json({ user: data.user });
   } catch (err) {
-    console.error("Error in /me:", err);
-    return res.status(401).json({ message: "Invalid token" });
+    console.error('Error in /me:', err);
+    res.status(401).json({ message: 'Invalid token' });
   }
 });
 

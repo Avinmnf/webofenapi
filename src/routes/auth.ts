@@ -1,71 +1,74 @@
-  
-//src/routes/auth.ts  
 import express from 'express';
-  import cookieParser from 'cookie-parser';
-  import { graphqlRequest } from '../../lib/graphqlClient';
+import cookieParser from 'cookie-parser';
+import { graphqlRequest } from '../../lib/graphqlClient';
 
-  const router = express.Router();
-  router.use(cookieParser());
-  router.use(express.json());
+const router = express.Router();
+router.use(cookieParser());
+router.use(express.json());
 
-  const JWT_SECRET = process.env.AUTH_SECRET;
+const JWT_SECRET = process.env.AUTH_SECRET;
+if (!JWT_SECRET) throw new Error('AUTH_SECRET env variable not set');
 
-  router.post('/login', async (req, res) => {
-    const { email, password } = req.body;
+const isProd = process.env.NODE_ENV === 'production';
 
-    const mutation = `
-      mutation($email: String!, $password: String!) {
-        authenticateUserWithJWT(email: $email, password: $password) {
-          token
-          user {
+// LOGIN
+router.post('/login', async (req, res) => {
+  const { email, password } = req.body;
+
+  const mutation = `
+    mutation($email: String!, $password: String!) {
+      authenticateUserWithJWT(email: $email, password: $password) {
+        token
+        user {
+          id
+          name
+          email
+          role {
             id
             name
-            email
-            role {
-              id
-              name
-            }
           }
         }
       }
-    `;
-
-    try {
-      const data = await graphqlRequest(mutation, { email, password });
-
-      if (!data?.authenticateUserWithJWT) {
-        return res.status(401).json({ error: 'Invalid credentials' });
-      }
-
-      const { token, user } = data.authenticateUserWithJWT;
-
-      if (user.role?.name.toLowerCase() !== "client") {
-        return res.status(403).json({ error: "ورود ناموفق بود" })
-      }
-
-      res.cookie('token', token, {
-        httpOnly: true,
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-        sameSite: "lax",
-        secure: true,
-      });
-
-      res.json({ user });
-    } catch (err) {
-      console.error('Login error:', err);
-      res.status(500).json({ error: 'Login failed' });
     }
-  });
+  `;
 
-  // log out handler — clears the token cookie
+  try {
+    const data = await graphqlRequest(mutation, { email, password });
+
+    if (!data?.authenticateUserWithJWT) {
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    const { token, user } = data.authenticateUserWithJWT;
+
+    if (user.role?.name.toLowerCase() !== 'client') {
+      return res.status(403).json({ error: 'ورود ناموفق بود' });
+    }
+
+    res.cookie('token', token, {
+      httpOnly: true,
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      sameSite: 'lax',
+      secure: isProd,
+      path: '/',
+    });
+
+    res.json({ user });
+  } catch (err) {
+    console.error('Login error:', err);
+    res.status(500).json({ error: 'Login failed' });
+  }
+});
+
+// LOGOUT
 router.post('/logout', (req, res) => {
   res.clearCookie('token', {
     httpOnly: true,
     sameSite: 'lax',
-        secure: true,
+    secure: isProd,
+    path: '/',
   });
   res.json({ message: 'Logged out successfully' });
 });
 
-
-  export default router;
+export default router;
