@@ -45,13 +45,15 @@ router.post('/login', async (req, res) => {
       return res.status(403).json({ error: 'ورود ناموفق بود' });
     }
 
-    res.cookie('token', token, {
-      httpOnly: true,
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      sameSite: 'lax',
-      secure: isProd,
-      path: '/',
-    });
+res.cookie('token', token, {
+  httpOnly: true,
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+  sameSite: 'none', // allow cross-site
+  secure: true,     // required with sameSite: 'none'
+  domain: '.webofen.com', // your main domain
+  path: '/',
+});
+
 
     res.json({ user });
   } catch (err) {
