@@ -41,13 +41,15 @@ router.post('/login', async (req, res) => {
     if (user.role?.name.toLowerCase() !== 'client') {
       return res.status(403).json({ error: 'ورود ناموفق بود' });
     }
+const isProduction = process.env.NODE_ENV === 'production';
 
-    res.cookie('token', token, {
-      httpOnly: true,
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      sameSite: 'lax',
-      secure: true,
-    });
+res.cookie('token', token, {
+  httpOnly: true,
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+  sameSite: 'lax',
+  secure: isProduction, // only secure in production
+  domain: isProduction ? '.webofen.com' : undefined, // if needed for subdomains
+});
 
     res.json({ user });
   } catch (err) {
