@@ -36,12 +36,8 @@ app.use(cookieParser());
 const PORT = process.env.PORT || 3003;
 
 const allowedOrigins = [
-  process.env.NEXT_PUBLIC_WEBOFEN || "http://localhost:3002",
-  process.env.NEXT_PUBLIC_CMS_API || "http://localhost:3001",
-];
-
-// Add localhost fallbacks
-const localhostOrigins = [
+  process.env.NEXT_PUBLIC_WEBOFEN,
+  process.env.NEXT_PUBLIC_CMS_API,
   "http://localhost:3000",
   "http://localhost:3001",
   "http://localhost:3002",
@@ -50,11 +46,8 @@ const localhostOrigins = [
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (
-        !origin || // allow non-browser requests (e.g. Postman, curl)
-        allowedOrigins.includes(origin) ||
-        localhostOrigins.includes(origin)
-      ) {
+      // allow requests with no origin (Postman, curl) or from allowed domains
+      if (!origin || allowedOrigins.some(o => o && origin.startsWith(o))) {
         callback(null, true);
       } else {
         console.error("❌ Blocked by CORS:", origin);
