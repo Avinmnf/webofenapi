@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { graphqlRequest } from '../../lib/graphqlClient';
 
 const router = express.Router();
+
 const JWT_SECRET = process.env.AUTH_SECRET;
 if (!JWT_SECRET) throw new Error('AUTH_SECRET env variable not set');
 
@@ -20,10 +21,7 @@ router.get('/', async (req, res) => {
           id
           name
           email
-          role {
-            id
-            name
-          }
+          role { name }
         }
       }
     `;

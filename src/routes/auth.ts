@@ -44,14 +44,13 @@ router.post('/login', async (req, res) => {
     if (user.role?.name.toLowerCase() !== 'client') {
       return res.status(403).json({ error: 'ورود ناموفق بود' });
     }
-
 res.cookie('token', token, {
   httpOnly: true,
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-  sameSite: 'none', // allow cross-site
-  secure: true,     // required with sameSite: 'none'
-  domain: '.webofen.com', // your main domain
+  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+  secure: process.env.NODE_ENV === 'production', // must be true for HTTPS
   path: '/',
+  domain: process.env.NODE_ENV === 'production' ? '.webofen.com' : undefined,
 });
 
 
