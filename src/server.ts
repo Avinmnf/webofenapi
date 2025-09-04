@@ -30,6 +30,8 @@ import pagesviewRouter from './routes/pages-view'
 import getpagesviewsRouter from './routes/get-pages-view'
 
 const app = express();
+app.set('trust proxy', 1);
+
 app.use(cookieParser());
 const PORT = process.env.PORT || 3003;
 
