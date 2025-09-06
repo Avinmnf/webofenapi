@@ -6,10 +6,14 @@ import { graphqlRequest } from '../../lib/graphqlClient';
 const router = express.Router();
 router.use(cookieParser());
 router.use(express.json());
-const isProduction = process.env.NODE_ENV === 'production';
 
+const isProduction = process.env.NODE_ENV === 'production';
+const COOKIE_DOMAIN = isProduction ? '.webofen.com' : undefined; // subdomain for prod
 const JWT_SECRET = process.env.AUTH_SECRET;
 
+if (!JWT_SECRET) throw new Error("AUTH_SECRET env variable not set");
+
+// ---------- LOGIN ----------
 router.post('/login', async (req, res) => {
   const { email, password } = req.body;
 
@@ -43,13 +47,14 @@ router.post('/login', async (req, res) => {
       return res.status(403).json({ error: 'ورود ناموفق بود' });
     }
 
-res.cookie('token', token, {
-  httpOnly: true,
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-  sameSite: 'lax',
-  secure: isProduction, // only secure in production
-  domain: isProduction ? '.webofen.com' : undefined, // if needed for subdomains
-});
+    // SET COOKIE
+    res.cookie('token', token, {
+      httpOnly: true,
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      sameSite: 'lax',
+      secure: isProduction, // HTTPS in prod
+      domain: COOKIE_DOMAIN,
+    });
 
     res.json({ user });
   } catch (err) {
@@ -58,18 +63,17 @@ res.cookie('token', token, {
   }
 });
 
-// Log out handler — clears the token cookie
-
+// ---------- LOGOUT ----------
 router.post('/logout', (req, res) => {
+  // CLEAR COOKIE
   res.clearCookie('token', {
     httpOnly: true,
     sameSite: 'lax',
     secure: isProduction,
-    domain: isProduction ? '.webofen.com' : undefined,
+    domain: COOKIE_DOMAIN,
   });
 
   res.json({ message: 'Logged out successfully' });
 });
-
 
 export default router;
