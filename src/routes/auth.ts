@@ -8,7 +8,7 @@ router.use(cookieParser());
 router.use(express.json());
 
 const isProduction = process.env.NODE_ENV === 'production';
-const COOKIE_DOMAIN = isProduction ? '.webofen.com' : undefined; // subdomain for prod
+const COOKIE_DOMAIN = isProduction ? '.webofen.com' : undefined; // only set for production
 const JWT_SECRET = process.env.AUTH_SECRET;
 
 if (!JWT_SECRET) throw new Error("AUTH_SECRET env variable not set");
@@ -36,7 +36,6 @@ router.post('/login', async (req, res) => {
 
   try {
     const data = await graphqlRequest(mutation, { email, password });
-
     if (!data?.authenticateUserWithJWT) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
@@ -48,14 +47,16 @@ router.post('/login', async (req, res) => {
     }
 
     // SET COOKIE
-    res.cookie('token', token, {
+    const cookieOptions: any = {
       httpOnly: true,
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
       sameSite: 'lax',
-      secure: isProduction, // HTTPS in prod
-      domain: COOKIE_DOMAIN,
-    });
+      secure: isProduction,
+    };
 
+    if (COOKIE_DOMAIN) cookieOptions.domain = COOKIE_DOMAIN;
+
+    res.cookie('token', token, cookieOptions);
     res.json({ user });
   } catch (err) {
     console.error('Login error:', err);
@@ -65,14 +66,16 @@ router.post('/login', async (req, res) => {
 
 // ---------- LOGOUT ----------
 router.post('/logout', (req, res) => {
-  // CLEAR COOKIE
-  res.clearCookie('token', {
+  const cookieOptions: any = {
     httpOnly: true,
     sameSite: 'lax',
     secure: isProduction,
-    domain: COOKIE_DOMAIN,
-  });
+  };
 
+  if (COOKIE_DOMAIN) cookieOptions.domain = COOKIE_DOMAIN;
+
+  // CLEAR COOKIE reliably
+  res.cookie('token', '', { ...cookieOptions, maxAge: 0 });
   res.json({ message: 'Logged out successfully' });
 });
 
