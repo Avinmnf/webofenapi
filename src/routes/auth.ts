@@ -60,13 +60,18 @@ res.cookie('token', token, {
 
 // Log out handler — clears the token cookie
 router.post('/logout', (req, res) => {
+  const isProduction = process.env.NODE_ENV === 'production';
+
   res.clearCookie('token', {
     httpOnly: true,
     sameSite: 'lax',
-    secure: true,
+    secure: isProduction,
+    domain: isProduction ? '.webofen.com' : undefined,
+    path: '/', // always include path
   });
 
   res.json({ message: 'Logged out successfully' });
 });
+
 
 export default router;
