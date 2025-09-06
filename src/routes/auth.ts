@@ -6,6 +6,7 @@ import { graphqlRequest } from '../../lib/graphqlClient';
 const router = express.Router();
 router.use(cookieParser());
 router.use(express.json());
+const isProduction = process.env.NODE_ENV === 'production';
 
 const JWT_SECRET = process.env.AUTH_SECRET;
 
@@ -41,7 +42,6 @@ router.post('/login', async (req, res) => {
     if (user.role?.name.toLowerCase() !== 'client') {
       return res.status(403).json({ error: 'ورود ناموفق بود' });
     }
-const isProduction = process.env.NODE_ENV === 'production';
 
 res.cookie('token', token, {
   httpOnly: true,
@@ -59,15 +59,13 @@ res.cookie('token', token, {
 });
 
 // Log out handler — clears the token cookie
-router.post('/logout', (req, res) => {
-  const isProduction = process.env.NODE_ENV === 'production';
 
+router.post('/logout', (req, res) => {
   res.clearCookie('token', {
     httpOnly: true,
     sameSite: 'lax',
     secure: isProduction,
     domain: isProduction ? '.webofen.com' : undefined,
-    path: '/', // always include path
   });
 
   res.json({ message: 'Logged out successfully' });
