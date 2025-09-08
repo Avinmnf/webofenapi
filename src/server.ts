@@ -28,6 +28,7 @@ import couponsRouter from './routes/coupons'
 import postratingsRouter from './routes/post-ratings'
 import pagesviewRouter from './routes/pages-view'
 import getpagesviewsRouter from './routes/get-pages-view'
+import guesttokenRouter from './routes/guestToken'
 
 const app = express();
 app.set('trust proxy', 1);
@@ -75,7 +76,7 @@ app.use('/me', apiKeyMiddleware, meRouter);
 app.use('/auth', authRouter);
 app.use('/userorders', userorderRouter);
 app.use('/orders', apiKeyMiddleware, ordersRouter);
-app.use('/comments', apiKeyMiddleware, commentsRouter);
+app.use('/comments', commentsRouter);
 app.use('/getcomments', getcommentsRouter);
 app.use('/hasBoughtProduct', hasBoughtProductRouter);
 app.use('/ratings', apiKeyMiddleware, ratingsRouter);
@@ -84,6 +85,7 @@ app.use('/coupons', couponsRouter);
 app.use('/post-ratings', apiKeyMiddleware, postratingsRouter);
 app.use('/pages-view', pagesviewRouter);
 app.use('/get-pages-views', getpagesviewsRouter);
+app.use('/guesttoken', guesttokenRouter);
 
 // protect product-related and order routes with API key middleware 
 app.use('/products', apiKeyMiddleware, productsRouter);
