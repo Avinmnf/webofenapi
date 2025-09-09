@@ -34,8 +34,9 @@ app.use(cookieParser());
 const PORT = process.env.PORT || 3003;
 
 const allowedOrigins = [
-    process.env.NEXT_PUBLIC_WEBOFEN || 'http://localhost:3002',
-    process.env.NEXT_PUBLIC_CMS_API || 'http://localhost:3001'
+  process.env.NEXT_PUBLIC_WEBOFEN || 'http://localhost:3002',
+  process.env.NEXT_PUBLIC_CMS_API || 'http://localhost:3001',
+  'http://localhost:3000'
 ];
 
 app.use(cors({
