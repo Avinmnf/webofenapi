@@ -1,9 +1,9 @@
-import express from 'express';
-import { graphqlRequest } from '../../lib/graphqlClient';
+import express from "express";
+import { graphqlRequest } from "../../lib/graphqlClient";
 
 const router = express.Router();
 
-router.get('/', async (req, res) => {
+router.get("/", async (req, res) => {
   const page = parseInt(req.query.page as string) || 1;
   const limit = parseInt(req.query.limit as string) || 10;
   const skip = (page - 1) * limit;
@@ -44,6 +44,11 @@ router.get('/', async (req, res) => {
               quantity
               type
             }
+              inputFields {
+              label
+              fieldType
+              required 
+              }
           }
         }
       }
@@ -56,11 +61,16 @@ router.get('/', async (req, res) => {
     const products = rawProducts.map((product: any) => ({
       ...product,
       variants: product.variants.map((variant: any) => {
-        const stock = variant.stockTransactions?.reduce((sum: number, tx: any) => sum + tx.quantity, 0) || 0;
+        const stock =
+          variant.stockTransactions?.reduce(
+            (sum: number, tx: any) => sum + tx.quantity,
+            0
+          ) || 0;
         const price =
           variant.prices
-            ?.filter((p: any) => p.priceType === 'regular')
-            .sort((a: any, b: any) => b.createdAt.localeCompare(a.createdAt))[0]?.amount || 0;
+            ?.filter((p: any) => p.priceType === "regular")
+            .sort((a: any, b: any) => b.createdAt.localeCompare(a.createdAt))[0]
+            ?.amount || 0;
 
         return {
           id: variant.id,
@@ -76,8 +86,8 @@ router.get('/', async (req, res) => {
 
     res.json({ products });
   } catch (error) {
-    console.error('❌ Failed to fetch paginated products:', error);
-    res.status(500).json({ error: 'Server error fetching paginated products' });
+    console.error("❌ Failed to fetch paginated products:", error);
+    res.status(500).json({ error: "Server error fetching paginated products" });
   }
 });
 

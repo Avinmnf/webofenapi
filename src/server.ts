@@ -28,6 +28,7 @@ import couponsRouter from './routes/coupons'
 import postratingsRouter from './routes/post-ratings'
 import pagesviewRouter from './routes/pages-view'
 import getpagesviewsRouter from './routes/get-pages-view'
+import orderinputRouter from './routes/orderinput'
 import guesttokenRouter from './routes/guestToken'
 
 const app = express();
@@ -86,6 +87,7 @@ app.use('/post-ratings', apiKeyMiddleware, postratingsRouter);
 app.use('/pages-view', pagesviewRouter);
 app.use('/get-pages-views', getpagesviewsRouter);
 app.use('/guesttoken', guesttokenRouter);
+app.use('/orderinput', orderinputRouter);
 
 // protect product-related and order routes with API key middleware 
 app.use('/products', apiKeyMiddleware, productsRouter);
