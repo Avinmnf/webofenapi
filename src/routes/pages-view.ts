@@ -1,4 +1,4 @@
-// src/routes/page-views.ts 
+// src/routes/page-views.ts
 import express from "express";
 import { graphqlRequest } from "../../lib/graphqlClient";
 
@@ -12,7 +12,8 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ error: "Slug is required" });
     }
 
-    const pageUrl = `/articles/${slug}`; // match your URL pattern
+    const pageUrl =
+      req.body.type === "product" ? `/products/${slug}` : `/articles/${slug}`;
 
     const mutation = `
       mutation CreatePageView($data: PageViewCreateInput!) {

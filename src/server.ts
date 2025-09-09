@@ -28,27 +28,38 @@ import couponsRouter from './routes/coupons'
 import postratingsRouter from './routes/post-ratings'
 import pagesviewRouter from './routes/pages-view'
 import getpagesviewsRouter from './routes/get-pages-view'
+import orderinputRouter from './routes/orderinput'
+import guesttokenRouter from './routes/guestToken'
 
 const app = express();
+app.set('trust proxy', 1);
+
 app.use(cookieParser());
 const PORT = process.env.PORT || 3003;
 
 const allowedOrigins = [
-  process.env.NEXT_PUBLIC_WEBOFEN || 'http://localhost:3002',
-  process.env.NEXT_PUBLIC_CMS_API || 'http://localhost:3001',
-  'http://localhost:3000'
+  process.env.NEXT_PUBLIC_WEBOFEN,
+  process.env.NEXT_PUBLIC_CMS_API,
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://localhost:3002",
 ];
 
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
-    }
-  },
-  credentials: true,
-}));
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // allow requests with no origin (Postman, curl) or from allowed domains
+      if (!origin || allowedOrigins.some(o => o && origin.startsWith(o))) {
+        callback(null, true);
+      } else {
+        console.error("❌ Blocked by CORS:", origin);
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
+    credentials: true,
+  })
+);
+
 
 
 app.use(express.json());
@@ -63,10 +74,10 @@ app.use('/getorders', getordersRouter);
 app.use('/updateorders', updateordersRouter);
 app.use('/signup', signupRouter);
 app.use('/me', apiKeyMiddleware, meRouter);
-app.use('/auth', apiKeyMiddleware, authRouter);
+app.use('/auth', authRouter);
 app.use('/userorders', userorderRouter);
 app.use('/orders', apiKeyMiddleware, ordersRouter);
-app.use('/comments', apiKeyMiddleware, commentsRouter);
+app.use('/comments', commentsRouter);
 app.use('/getcomments', getcommentsRouter);
 app.use('/hasBoughtProduct', hasBoughtProductRouter);
 app.use('/ratings', apiKeyMiddleware, ratingsRouter);
@@ -75,6 +86,8 @@ app.use('/coupons', couponsRouter);
 app.use('/post-ratings', apiKeyMiddleware, postratingsRouter);
 app.use('/pages-view', pagesviewRouter);
 app.use('/get-pages-views', getpagesviewsRouter);
+app.use('/guesttoken', guesttokenRouter);
+app.use('/orderinput', orderinputRouter);
 
 // protect product-related and order routes with API key middleware 
 app.use('/products', apiKeyMiddleware, productsRouter);
