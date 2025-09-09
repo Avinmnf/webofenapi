@@ -8,12 +8,8 @@ if (!secret) throw new Error("AUTH_SECRET env variable not set");
 
 router.get("/", async (req, res) => {
   const token = req.cookies.token;
-<<<<<<< HEAD
   console.log(token);
   if (!token) return res.status(401).json({ message: 'Not logged in' });
-=======
-  if (!token) return res.status(401).json({ message: "Not logged in" });
->>>>>>> 7de9c6b02705af5040ed661d44c2ca0cb5ab8fa1
 
   try {
     // verify using the SAME secret from auth.ts
