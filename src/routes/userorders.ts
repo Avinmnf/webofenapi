@@ -4,43 +4,39 @@ import jwt from "jsonwebtoken";
 import { graphqlRequest } from "../../lib/graphqlClient";
 
 const router = express.Router();
-const secret = process.env.AUTH_SECRET;
 
 router.get("/", async (req, res) => {
   const token = req.cookies.token;
 
+  // If not logged in, just return empty orders
   if (!token) {
-    return res.status(401).json({ message: "Not logged in" });
+    return res.json({ orders: [] });
+  }
+
+  let userId: string;
+  try {
+    const decoded = jwt.verify(token, process.env.AUTH_SECRET!) as { userId: string };
+    userId = decoded.userId;
+  } catch {
+    // Invalid token? treat as not logged in
+    return res.json({ orders: [] });
   }
 
   try {
-    console.log(token);
-    const decoded = jwt.verify(token, secret!) as { userId: string };
-    const userId = decoded.userId;
-
     const query = `
-      query($userId: ID!) {
+      query ($userId: ID!) {
         orders(where: { user: { id: { equals: $userId } } }) {
           id
           customerName
-          status
           totalPrice
+          status
           createdAt
           items {
-          id
+            id
             quantity
-            price
             variant {
-              product {
-              id
-                title
-              }
-              attributeValues {
-                value
-                attribute {
-                  name
-                }
-              }
+              product { id title }
+              attributeValues { value attribute { name } }
             }
           }
         }
@@ -48,14 +44,10 @@ router.get("/", async (req, res) => {
     `;
 
     const data = await graphqlRequest(query, { userId });
-    if (!data.orders) {
-      return res.status(404).json({ message: "No orders found" });
-    }
-
-    return res.json({ orders: data.orders });
+    res.json({ orders: data.orders || [] });
   } catch (err) {
-    console.error("❌ Error verifying token or fetching orders:", err);
-    return res.status(401).json({ message: "Invalid token or server error" });
+    console.error("Failed to fetch orders:", err);
+    res.status(500).json({ error: "Internal server error" });
   }
 });
 
