@@ -9,80 +9,68 @@ router.get("/", async (req, res) => {
   const skip = (page - 1) * limit;
 
   try {
-    const query = `
-      query GetPaginatedProducts($skip: Int!, $take: Int!) {
-        products(
-          where: { status: { equals: "published" } }
-          orderBy: { createdAt: desc }
-          skip: $skip
-          take: $take
-        ) {
+   const query = `
+  query GetPaginatedProducts($skip: Int!, $take: Int!) {
+    products(
+      where: { status: { equals: "published" } }
+      orderBy: { createdAt: desc }
+      skip: $skip
+      take: $take
+    ) {
+      id
+      title
+      slug
+      description
+      imageUrl
+      galleryUrls
+      createdAt
+      category { id title }
+      variants {
+        id
+        attributeValues {
           id
-          title
-          slug
-          description
-          imageUrl
-          galleryUrls
-          createdAt
-          category {
-            id
-            title
-          }
-          variants {
-            id
-            attributeValues {
-              id
-              value
-              attribute { id name }
-            }
-            prices {
-              amount
-              priceType
-              createdAt
-            }
-            stockTransactions {
-              quantity
-              type
-            }
-              inputFields {
-              label
-              fieldType
-              required 
-              }
-          }
+          value
+          attribute { id name }
+        }
+        prices { amount priceType createdAt }
+        stockTransactions { quantity type }
+        product {
+          inputFields { id label fieldType required placeholder }
         }
       }
-    `;
+    }
+  }
+`;
+
 
     const variables = { skip, take: limit };
     const data = await graphqlRequest(query, variables);
     const rawProducts = data.products || [];
 
-    const products = rawProducts.map((product: any) => ({
-      ...product,
-      variants: product.variants.map((variant: any) => {
-        const stock =
-          variant.stockTransactions?.reduce(
-            (sum: number, tx: any) => sum + tx.quantity,
-            0
-          ) || 0;
-        const price =
-          variant.prices
-            ?.filter((p: any) => p.priceType === "regular")
-            .sort((a: any, b: any) => b.createdAt.localeCompare(a.createdAt))[0]
-            ?.amount || 0;
+const products = rawProducts.map((product: any) => ({
+  ...product,
+  variants: (product.variants || []).map((variant: any) => {
+    const stock =
+      variant.stockTransactions?.reduce((sum: number, tx: any) => sum + tx.quantity, 0) || 0;
+    const price =
+      variant.prices
+        ?.filter((p: any) => p.priceType === "regular")
+        .sort((a: any, b: any) => b.createdAt.localeCompare(a.createdAt))[0]
+        ?.amount || 0;
 
-        return {
-          id: variant.id,
-          stock,
-          price,
-          attributes: variant.attributeValues.map((av: any) => ({
-            attribute: av.attribute.name,
-            value: av.value,
-          })),
-        };
-      }),
-    }));
+    return {
+      id: variant.id,
+      stock,
+      price,
+      attributes: variant.attributeValues.map((av: any) => ({
+        attribute: av.attribute.name,
+        value: av.value,
+      })),
+      inputFields: variant.product?.inputFields || [],
+    };
+  }),
+}));
+
 
     res.json({ products });
   } catch (error) {

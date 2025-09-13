@@ -12,8 +12,16 @@ const secret = process.env.AUTH_SECRET!;
 type ItemIn = { variantId: string; quantity: number };
 type GqlVariant = {
   id: string;
-  product: { id: string; basePrice?: number | null; category?: { id: string } | null } | null;
-  prices: { amount: number; validFrom?: string | null; createdAt?: string | null }[];
+  product: {
+    id: string;
+    basePrice?: number | null;
+    category?: { id: string } | null;
+  } | null;
+  prices: {
+    amount: number;
+    validFrom?: string | null;
+    createdAt?: string | null;
+  }[];
   stockTransactions: { quantity: number }[];
   // active discounts at variant level
   discounts: { id: string; percentage: number }[];
@@ -44,7 +52,10 @@ function pickBestDiscount(
   // Priority: variant > product > category (highest percentage within each level)
   const top = (arr: { id: string; percentage: number }[]) =>
     arr.reduce<{ id: string | null; percentage: number }>(
-      (best, d) => (d.percentage > best.percentage ? { id: d.id, percentage: d.percentage } : best),
+      (best, d) =>
+        d.percentage > best.percentage
+          ? { id: d.id, percentage: d.percentage }
+          : best,
       { id: null, percentage: 0 }
     );
 
@@ -84,10 +95,12 @@ async function loadCouponByCode(code?: string | null): Promise<Coupon | null> {
 
 function couponValidNow(c: Coupon): string | null {
   const now = new Date(NOW_ISO());
-  if (c.startDate && new Date(c.startDate) > now) return "Coupon not active yet";
+  if (c.startDate && new Date(c.startDate) > now)
+    return "Coupon not active yet";
   if (c.endDate && new Date(c.endDate) < now) return "Coupon expired";
   if (!c.active) return "Coupon inactive";
-  if (c.maxUses != null && c.usedCount >= c.maxUses) return "Coupon usage limit reached";
+  if (c.maxUses != null && c.usedCount >= c.maxUses)
+    return "Coupon usage limit reached";
   return null;
 }
 
@@ -109,8 +122,8 @@ router.post("/", async (req: Request, res: Response) => {
     customerName,
     customerPhone,
     address,
-    items,                 // [{ variantId, quantity }]
-    couponCode,            // optional
+    items, // [{ variantId, quantity }]
+    couponCode, // optional
   }: {
     customerName: string;
     customerPhone: string;
@@ -119,7 +132,8 @@ router.post("/", async (req: Request, res: Response) => {
     couponCode?: string | null;
   } = req.body;
 
-  if (!items?.length) return res.status(400).json({ error: "No items to order" });
+  if (!items?.length)
+    return res.status(400).json({ error: "No items to order" });
 
   try {
     const nowISO = NOW_ISO();
@@ -161,12 +175,18 @@ router.post("/", async (req: Request, res: Response) => {
         }
       }
     `;
-    const vRes = await graphqlRequest(variantsQuery, { ids: variantIds, now: nowISO });
+    const vRes = await graphqlRequest(variantsQuery, {
+      ids: variantIds,
+      now: nowISO,
+    });
 
-    const variantsById: Record<string, GqlVariant & {
-      productDiscounts?: GqlProductDiscount[];
-      categoryDiscounts?: GqlCategoryDiscount[];
-    }> = {};
+    const variantsById: Record<
+      string,
+      GqlVariant & {
+        productDiscounts?: GqlProductDiscount[];
+        categoryDiscounts?: GqlCategoryDiscount[];
+      }
+    > = {};
 
     for (const v of vRes.variants as any[]) {
       const categoryDiscounts = v.productCategory?.category?.discounts ?? [];
@@ -195,24 +215,39 @@ router.post("/", async (req: Request, res: Response) => {
 
     for (const it of items) {
       const v = variantsById[it.variantId];
-      if (!v) return res.status(400).json({ error: `Variant not found: ${it.variantId}` });
+      if (!v)
+        return res
+          .status(400)
+          .json({ error: `Variant not found: ${it.variantId}` });
 
-      const currentStock = (v.stockTransactions || []).reduce((s, t) => s + (t.quantity ?? 0), 0);
+      const currentStock = (v.stockTransactions || []).reduce(
+        (s, t) => s + (t.quantity ?? 0),
+        0
+      );
       if (currentStock < it.quantity) {
-        return res.status(400).json({ error: `Not enough stock for variant ${it.variantId}` });
+        return res
+          .status(400)
+          .json({ error: `Not enough stock for variant ${it.variantId}` });
       }
 
-      // Get current "list price" (original) from variant price or product.basePrice
+      // Get current "list cd ap" (original) from variant price or product.basePrice
       const variantPrice = v.prices?.[0]?.amount ?? null;
       const productBase = v.product?.basePrice ?? null;
-      const originalUnit = (variantPrice ?? productBase ?? 0);
+      const originalUnit = variantPrice ?? productBase ?? 0;
 
       // Apply best active Discount (priority: variant > product > category)
-      const bestDiscount = pickBestDiscount(v.discounts, v.productDiscounts, v.categoryDiscounts);
+      const bestDiscount = pickBestDiscount(
+        v.discounts,
+        v.productDiscounts,
+        v.categoryDiscounts
+      );
       let afterDiscount = originalUnit;
       let appliedDiscountId: string | null = null;
       if (bestDiscount.percentage > 0) {
-        afterDiscount = Math.max(0, Math.floor(originalUnit * (1 - bestDiscount.percentage / 100)));
+        afterDiscount = Math.max(
+          0,
+          Math.floor(originalUnit * (1 - bestDiscount.percentage / 100))
+        );
         appliedDiscountId = bestDiscount.id;
       }
 
@@ -228,7 +263,10 @@ router.post("/", async (req: Request, res: Response) => {
 
     // ---- Cart-level numbers before coupon ----
     const subtotal = lines.reduce((s, l) => s + l.originalUnit * l.quantity, 0);
-    let afterDiscountTotal = lines.reduce((s, l) => s + l.finalUnit * l.quantity, 0);
+    let afterDiscountTotal = lines.reduce(
+      (s, l) => s + l.finalUnit * l.quantity,
+      0
+    );
 
     // ---- Apply coupon if any (and if it matches product/category restrictions) ----
     let couponDiscountTotal = 0;
@@ -248,11 +286,16 @@ router.post("/", async (req: Request, res: Response) => {
         .filter((i) => i >= 0);
 
       // Eligible subtotal is based on price AFTER catalog discount but BEFORE coupon
-      const eligibleSubtotal = eligibleIdx.reduce((s, idx) => s + lines[idx].finalUnit * lines[idx].quantity, 0);
+      const eligibleSubtotal = eligibleIdx.reduce(
+        (s, idx) => s + lines[idx].finalUnit * lines[idx].quantity,
+        0
+      );
 
       // Min total check
       if (coupon.minTotal != null && eligibleSubtotal < coupon.minTotal) {
-        return res.status(400).json({ error: `Minimum cart total for coupon: ${coupon.minTotal}` });
+        return res
+          .status(400)
+          .json({ error: `Minimum cart total for coupon: ${coupon.minTotal}` });
       }
 
       // Compute coupon raw discount
@@ -272,7 +315,9 @@ router.post("/", async (req: Request, res: Response) => {
           const portion =
             i === eligibleIdx.length - 1
               ? remaining
-              : Math.floor((lineSubtotal / eligibleSubtotal) * couponDiscountTotal);
+              : Math.floor(
+                  (lineSubtotal / eligibleSubtotal) * couponDiscountTotal
+                );
           remaining -= portion;
 
           // convert a total discount into a per-unit reduction
@@ -282,7 +327,10 @@ router.post("/", async (req: Request, res: Response) => {
         });
       }
 
-      afterDiscountTotal = lines.reduce((s, l) => s + l.finalUnit * l.quantity, 0);
+      afterDiscountTotal = lines.reduce(
+        (s, l) => s + l.finalUnit * l.quantity,
+        0
+      );
     }
 
     const discountTotal = subtotal - afterDiscountTotal;
@@ -306,7 +354,9 @@ router.post("/", async (req: Request, res: Response) => {
     };
     if (coupon) orderInput.coupon = { connect: { id: coupon.id } };
 
-    const orderRes = await graphqlRequest(createOrderMutation, { data: orderInput });
+    const orderRes = await graphqlRequest(createOrderMutation, {
+      data: orderInput,
+    });
     const orderId: string = orderRes.createOrder.id;
 
     // ---- Create OrderItems & StockTransactions ----
@@ -320,6 +370,27 @@ router.post("/", async (req: Request, res: Response) => {
         createStockTransaction(data: $data) { id }
       }
     `;
+    // ---- GraphQL query to fetch product input fields ----
+    const productFieldsQuery = `
+  query ($productId: ID!) {
+    product(where: { id: $productId }) {
+      inputFields {
+        id
+        label
+        fieldType
+        required
+        placeholder
+      }
+    }
+  }
+`;
+
+    // ---- GraphQL mutation to create OrderItemInputValue ----
+    const createInputValueMutation = `
+  mutation ($data: OrderItemInputValueCreateInput!) {
+    createOrderItemInputValue(data: $data) { id }
+  }
+`;
 
     for (const l of lines) {
       const itemData: any = {
@@ -329,11 +400,17 @@ router.post("/", async (req: Request, res: Response) => {
         originalPrice: l.originalUnit,
         finalPrice: l.finalUnit,
       };
-      if (l.discountId) itemData.appliedDiscount = { connect: { id: l.discountId } };
-if (coupon) itemData.appliedCoupon = { connect: { id: coupon.id } };
+      if (l.discountId)
+        itemData.appliedDiscount = { connect: { id: l.discountId } };
+      if (coupon) itemData.appliedCoupon = { connect: { id: coupon.id } };
 
-      await graphqlRequest(createItemMutation, { data: itemData });
+      // Create the OrderItem
+      const orderItemRes = await graphqlRequest(createItemMutation, {
+        data: itemData,
+      });
+      const orderItemId = orderItemRes.createOrderItem.id;
 
+      // Create stock transaction
       await graphqlRequest(createStockMutation, {
         data: {
           variant: { connect: { id: l.variantId } },
@@ -342,6 +419,26 @@ if (coupon) itemData.appliedCoupon = { connect: { id: coupon.id } };
           note: `Order ${orderId}`,
         },
       });
+
+      // ---- Create empty OrderItemInputValues ----
+      const variantData = variantsById[l.variantId];
+      const productId = variantData.product?.id;
+      if (productId) {
+        const productFieldsRes = await graphqlRequest(productFieldsQuery, {
+          productId,
+        });
+        const inputFields = productFieldsRes.product?.inputFields ?? [];
+
+        for (const f of inputFields) {
+          await graphqlRequest(createInputValueMutation, {
+            data: {
+              orderItem: { connect: { id: orderItemId } },
+              field: { connect: { id: f.id } },
+              value: "",
+            },
+          });
+        }
+      }
     }
 
     // ---- Increment coupon.usedCount if coupon used ----
@@ -351,7 +448,10 @@ if (coupon) itemData.appliedCoupon = { connect: { id: coupon.id } };
           updateCoupon(where: { id: $id }, data: { usedCount: $usedCount }) { id }
         }
       `;
-      await graphqlRequest(bumpCoupon, { id: coupon.id, usedCount: (coupon.usedCount || 0) + 1 });
+      await graphqlRequest(bumpCoupon, {
+        id: coupon.id,
+        usedCount: (coupon.usedCount || 0) + 1,
+      });
     }
 
     return res.json({ success: true, orderId });
