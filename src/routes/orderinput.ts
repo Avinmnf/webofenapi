@@ -10,7 +10,8 @@ const router = express.Router();
  */
 router.get("/", async (req, res) => {
   const { orderItemId } = req.query as { orderItemId: string };
-  if (!orderItemId) return res.status(400).json({ error: "Missing orderItemId" });
+  if (!orderItemId)
+    return res.status(400).json({ error: "Missing orderItemId" });
 
   try {
     const query = `
@@ -20,6 +21,7 @@ router.get("/", async (req, res) => {
           variant {
             id
             product {
+              slug
               id
               title
               inputFields {
@@ -43,7 +45,8 @@ router.get("/", async (req, res) => {
     const data = await graphqlRequest(query, { orderItemId });
     const orderItem = data.orderItem;
 
-    if (!orderItem) return res.status(404).json({ error: "OrderItem not found" });
+    if (!orderItem)
+      return res.status(404).json({ error: "OrderItem not found" });
 
     const variant = orderItem.variant;
     const product = variant?.product;
@@ -90,13 +93,13 @@ router.post("/", async (req, res) => {
     `;
     const checkData = await graphqlRequest(checkQuery, { orderItemId });
     const orderItem = checkData.orderItem;
-    if (!orderItem) return res.status(404).json({ error: "OrderItem not found" });
+    if (!orderItem)
+      return res.status(404).json({ error: "OrderItem not found" });
 
     // Loop through inputValues and update/create
     for (const input of inputValues) {
       // Ensure we have either inputValueId or fieldId
-      if (!input.inputValueId && !input.fieldId)
-        continue; // skip invalid input
+      if (!input.inputValueId && !input.fieldId) continue; // skip invalid input
 
       if (input.inputValueId) {
         // Update existing value

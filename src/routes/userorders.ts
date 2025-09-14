@@ -15,7 +15,9 @@ router.get("/", async (req, res) => {
 
   let userId: string;
   try {
-    const decoded = jwt.verify(token, process.env.AUTH_SECRET!) as { userId: string };
+    const decoded = jwt.verify(token, process.env.AUTH_SECRET!) as {
+      userId: string;
+    };
     userId = decoded.userId;
   } catch {
     // Invalid token? treat as not logged in
@@ -24,24 +26,52 @@ router.get("/", async (req, res) => {
 
   try {
     const query = `
-      query ($userId: ID!) {
-        orders(where: { user: { id: { equals: $userId } } }) {
+  query ($userId: ID!) {
+    orders(where: { user: { id: { equals: $userId } } }) {
+      id
+      customerName
+      totalPrice
+      status
+      createdAt
+      items {
+        id
+        quantity
+        originalPrice
+        finalPrice
+        variant {
           id
-          customerName
-          totalPrice
-          status
-          createdAt
-          items {
+          product {
+          slug
             id
-            quantity
-            variant {
-              product { id title }
-              attributeValues { value attribute { name } }
+            title
+            inputFields {
+              id
+              label
+              placeholder
+              fieldType
+              required
             }
+          }
+          attributeValues {
+            value
+            attribute { name }
+          }
+        }
+        inputValues {
+          id
+          value
+          field {
+            id
+            label
+            placeholder
+            fieldType
+            required
           }
         }
       }
-    `;
+    }
+  }
+`;
 
     const data = await graphqlRequest(query, { userId });
     res.json({ orders: data.orders || [] });
