@@ -135,12 +135,32 @@ router.post("/", async (req, res) => {
         });
       }
     }
+// After creating/updating all inputValues
+const updateStatusMutation = `
+  mutation ($id: ID!, $status: String!) {
+    updateOrderItem(
+      where: { id: $id },
+      data: { status: $status }
+    ) {
+      id
+      status
+    }
+  }
+`;
 
-    return res.json({ success: true });
+const updatedOrderItem = await graphqlRequest(updateStatusMutation, {
+  id: orderItemId,
+  status: "submitted", // mark as submitted for admin
+});
+console.log("updatedOrderItem", updatedOrderItem);
+
+return res.json({ success: true, orderItem: updatedOrderItem.updateOrderItem });
+    
   } catch (err: any) {
     console.error("Error saving order input values:", err);
     return res.status(500).json({ error: "Failed to save input values" });
   }
+  
 });
 
 export default router;

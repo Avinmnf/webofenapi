@@ -27,49 +27,55 @@ router.get("/", async (req, res) => {
   try {
     const query = `
   query ($userId: ID!) {
-    orders(where: { user: { id: { equals: $userId } } }) {
+   orders(where: { user: { id: { equals: $userId } } }) {
+  id
+  customerName
+  totalPrice
+  status
+  createdAt
+  items {
+    id
+    quantity
+    originalPrice
+    finalPrice
+    status
+    delayed
+    deadline
+    adminStatus
+    completionTime 
+    variant {
       id
-      customerName
-      totalPrice
-      status
-      createdAt
-      items {
+      product {
+        slug
         id
-        quantity
-        originalPrice
-        finalPrice
-        variant {
+        title
+        inputFields {
           id
-          product {
-          slug
-            id
-            title
-            inputFields {
-              id
-              label
-              placeholder
-              fieldType
-              required
-            }
-          }
-          attributeValues {
-            value
-            attribute { name }
-          }
-        }
-        inputValues {
-          id
-          value
-          field {
-            id
-            label
-            placeholder
-            fieldType
-            required
-          }
+          label
+          placeholder
+          fieldType
+          required
         }
       }
+      attributeValues {
+        value
+        attribute { name }
+      }
     }
+    inputValues {
+      id
+      value
+      field {
+        id
+        label
+        placeholder
+        fieldType
+        required
+      }
+    }
+  }
+}
+
   }
 `;
 
