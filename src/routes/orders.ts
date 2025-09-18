@@ -145,8 +145,7 @@ router.post("/", async (req: Request, res: Response) => {
       if (invalid) return res.status(400).json({ error: invalid });
     }
 
-    // ---- Load variants with prices, stock, relationships, and active discounts ----
-    const variantIds = Array.from(new Set(items.map((i) => i.variantId)));
+    const variantIds = items.map((i) => i.variantId);
     const variantsQuery = `
       query ($ids: [ID!]!, $now: DateTime!) {
         variants(where: { id: { in: $ids } }) {
