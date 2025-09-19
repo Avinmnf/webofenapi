@@ -1,8 +1,6 @@
 import express from "express";
 import { graphqlRequest } from "../../lib/graphqlClient";
-import cheerio from "cheerio";
-import { generateHTML } from '@tiptap/html';
-import StarterKit from '@tiptap/starter-kit';
+import { JSDOM } from "jsdom";
 const router = express.Router();
 
 type Variant = {
@@ -13,7 +11,12 @@ type Variant = {
   stock: number;
   price: number;
 };
-
+type TOCItem = {
+  id: string;
+  text: string;
+  tag: string;
+  level: number;
+};
 type Product = {
   id: string;
   title: string;
@@ -27,7 +30,43 @@ type Product = {
   variants: Variant[];
   toc?: { id: string; text: string; tag: string }[]; // فهرست مطالب
 };
+function generateTOCFromHTML(htmlContent: string): TOCItem[] {
+  try {
+    if (!htmlContent || typeof htmlContent !== 'string') {
+      return [];
+    }
 
+    const dom = new JSDOM(htmlContent);
+    const document = dom.window.document;
+    const headings = document.querySelectorAll('h1, h2, h3, h4, h5, h6');
+    
+    const toc: TOCItem[] = [];
+    let idCounter = 1;
+
+    headings.forEach((heading, index) => {
+      // ایجاد ID اگر وجود ندارد
+      if (!heading.id) {
+        heading.id = `heading-${idCounter++}`;
+      }
+
+      const tag = heading.tagName.toLowerCase();
+      const level = parseInt(tag.substring(1));
+      const text = heading.textContent?.trim() || '';
+
+      toc.push({
+        id: heading.id,
+        text: text,
+        tag: tag,
+        level: level
+      });
+    });
+
+    return toc;
+  } catch (error) {
+    console.error('Error generating TOC:', error);
+    return [];
+  }
+}
 router.get("/:slug", async (req, res) => {
   let slug: string;
 
@@ -74,6 +113,9 @@ router.get("/:slug", async (req, res) => {
       return res.status(404).json({ error: "Product not found" });
     }
 
+    const toc = generateTOCFromHTML(productData.content || '');
+    console.log("📋 Generated TOC with", toc.length, "items");
+
     const variants: Variant[] = (productData.variants || []).map((v: any) => {
       const stock: number = Array.isArray(v.stockTransactions)
         ? v.stockTransactions.reduce((sum: number, tx: any) => sum + (tx.quantity ?? 0), 0)
@@ -90,28 +132,11 @@ router.get("/:slug", async (req, res) => {
       return { ...v, stock, price };
     });
 
-    const contentHTML = productData.content || "";
-    const $ = cheerio.load(contentHTML);
-
-    const toc: { id: string; text: string; tag: string }[] = [];
-
-    $("h1, h2, h3, h4, h5, h6").each((i, el) => {
-      const id = `heading-${i}`;
-      $(el).attr("id", id); // اضافه کردن id
-      toc.push({
-        id,
-        text: $(el).text(),
-        tag: el.tagName.toLowerCase(),
-      });
-    });
-
-    // گرفتن محتوای نهایی با id ها
-    const newContent = $.html();
-
-    console.log("TOC:", toc);
-    console.log("Content with IDs:", newContent.slice(0, 500));
-
-    const product: Product = { ...productData, content: newContent ?? "", variants, toc };
+    const product: Product = { 
+      ...productData, 
+      variants,
+      toc // اضافه کردن TOC به محصول
+    };
     console.log("✅ Product response:", JSON.stringify(product, null, 2));
     return res.json({ product });
   } catch (err: any) {
