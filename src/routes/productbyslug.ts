@@ -1,7 +1,15 @@
 import express from "express";
 import { graphqlRequest } from "../../lib/graphqlClient";
-import { JSDOM } from "jsdom";
+
 const router = express.Router();
+
+// استفاده از require برای jsdom
+let JSDOM: any;
+try {
+  JSDOM = require('jsdom').JSDOM;
+} catch (error) {
+  console.warn('jsdom not installed, TOC functionality will be disabled');
+}
 
 type Variant = {
   id: string;
@@ -11,12 +19,14 @@ type Variant = {
   stock: number;
   price: number;
 };
+
 type TOCItem = {
   id: string;
   text: string;
   tag: string;
   level: number;
 };
+
 type Product = {
   id: string;
   title: string;
@@ -28,12 +38,21 @@ type Product = {
   createdAt: string;
   category: { id: string; title: string };
   variants: Variant[];
-  toc?: { id: string; text: string; tag: string }[]; // فهرست مطالب
+  toc?: TOCItem[];
+  modifiedContent?: string; // محتوای修改 شده با IDها
 };
-function generateTOCFromHTML(htmlContent: string): TOCItem[] {
+
+// تابع برای تولید فهرست مطالب و اضافه کردن ID به عناوین
+function processHTMLContent(htmlContent: string): { toc: TOCItem[]; modifiedContent: string } {
   try {
     if (!htmlContent || typeof htmlContent !== 'string') {
-      return [];
+      return { toc: [], modifiedContent: htmlContent };
+    }
+
+    // بررسی آیا jsdom نصب شده است
+    if (!JSDOM) {
+      console.warn('jsdom not available, skipping TOC generation');
+      return { toc: [], modifiedContent: htmlContent };
     }
 
     const dom = new JSDOM(htmlContent);
@@ -43,10 +62,17 @@ function generateTOCFromHTML(htmlContent: string): TOCItem[] {
     const toc: TOCItem[] = [];
     let idCounter = 1;
 
-    headings.forEach((heading, index) => {
-      // ایجاد ID اگر وجود ندارد
+    headings.forEach((heading: any, index: number) => {
+      // ایجاد ID یکتا اگر وجود ندارد
       if (!heading.id) {
-        heading.id = `heading-${idCounter++}`;
+        // ساخت ID از متن عنوان (برای SEO بهتر)
+        const text = heading.textContent?.trim() || '';
+        const baseId = text.toLowerCase()
+          .replace(/[^\w\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .substring(0, 30);
+        
+        heading.id = baseId || `heading-${idCounter++}`;
       }
 
       const tag = heading.tagName.toLowerCase();
@@ -61,12 +87,16 @@ function generateTOCFromHTML(htmlContent: string): TOCItem[] {
       });
     });
 
-    return toc;
+    // تبدیل DOM به HTML string
+    const modifiedContent = dom.serialize();
+    
+    return { toc, modifiedContent };
   } catch (error) {
-    console.error('Error generating TOC:', error);
-    return [];
+    console.error('Error processing HTML content:', error);
+    return { toc: [], modifiedContent: htmlContent };
   }
 }
+
 router.get("/:slug", async (req, res) => {
   let slug: string;
 
@@ -97,7 +127,6 @@ router.get("/:slug", async (req, res) => {
             prices { amount priceType createdAt }
             stockTransactions { quantity type }
           }
-            
         }
       }
     `;
@@ -113,7 +142,8 @@ router.get("/:slug", async (req, res) => {
       return res.status(404).json({ error: "Product not found" });
     }
 
-    const toc = generateTOCFromHTML(productData.content || '');
+    // پردازش محتوای HTML و تولید TOC
+    const { toc, modifiedContent } = processHTMLContent(productData.content || '');
     console.log("📋 Generated TOC with", toc.length, "items");
 
     const variants: Variant[] = (productData.variants || []).map((v: any) => {
@@ -135,9 +165,11 @@ router.get("/:slug", async (req, res) => {
     const product: Product = { 
       ...productData, 
       variants,
-      toc // اضافه کردن TOC به محصول
+      toc,
+      modifiedContent // محتوای修改 شده با IDها
     };
-    console.log("✅ Product response:", JSON.stringify(product, null, 2));
+    
+    console.log("✅ Product response with TOC and modified content");
     return res.json({ product });
   } catch (err: any) {
     console.error("❌ Server error fetching product by slug:", err.message, err.stack);
