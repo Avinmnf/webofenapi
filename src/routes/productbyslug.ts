@@ -1,6 +1,6 @@
 import express from "express";
 import { graphqlRequest } from "../../lib/graphqlClient";
-
+import cheerio from "cheerio";
 const router = express.Router();
 
 type Variant = {
@@ -23,6 +23,7 @@ type Product = {
   createdAt: string;
   category: { id: string; title: string };
   variants: Variant[];
+  toc?: { id: string; text: string; tag: string }[]; // فهرست مطالب
 };
 
 router.get("/:slug", async (req, res) => {
@@ -85,8 +86,24 @@ router.get("/:slug", async (req, res) => {
 
       return { ...v, stock, price };
     });
+    let toc: { id: string; text: string; tag: string }[] = [];
+    let newContent = productData.content;
 
-    const product: Product = { ...productData, variants };
+    if (newContent) {
+      const $ = cheerio.load(newContent);
+      $("h1, h2, h3, h4").each((i, el) => {
+        const id = `heading-${i}`;
+        $(el).attr("id", id); // به هر عنوان id می‌دیم
+        toc.push({
+          id,
+          text: $(el).text(),
+          tag: el.tagName,
+        });
+      });
+      newContent = $.html();
+    }
+
+    const product: Product = { ...productData, content: newContent, variants, toc };
 
     return res.json({ product });
   } catch (err: any) {
