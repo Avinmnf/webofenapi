@@ -89,7 +89,8 @@ router.get("/:slug", async (req, res) => {
 
       return { ...v, stock, price };
     });
-
+    console.log("typeof content:", typeof productData.content);
+    console.log("content preview:", JSON.stringify(productData.content).slice(0, 200));
     const htmlContent = tiptapJSONtoHTML(productData.content);
 
     const $ = cheerio.load(htmlContent);
