@@ -94,19 +94,21 @@ router.get("/:slug", async (req, res) => {
     if (typeof newContent === "string" && newContent.trim() !== "") {
       try {
         const $ = cheerio.load(newContent);
+
         $("h1, h2, h3, h4, h5, h6").each((i, el) => {
           const id = `heading-${i}`;
-          $(el).attr("id", id); // به هر عنوان id می‌دیم
+          $(el).attr("id", id);
           toc.push({
             id,
             text: $(el).text(),
-            tag: el.tagName,
+            tag: el.tagName.toLowerCase(),
           });
         });
-        newContent = $.html();
+
+        // بدون body، کل محتوا رو دوباره می‌گیریم
+        newContent = $.root().html() || newContent;
       } catch (parseErr: any) {
         console.error("❌ Cheerio parse error:", parseErr.message);
-        // اگه cheerio شکست خورد، همون محتوای اصلی رو برمی‌گردونیم
         newContent = productData.content;
       }
     }
