@@ -89,25 +89,27 @@ router.get("/:slug", async (req, res) => {
 
       return { ...v, stock, price };
     });
-    console.log("typeof content:", typeof productData.content);
-    console.log("content preview:", JSON.stringify(productData.content).slice(0, 200));
-    const htmlContent = tiptapJSONtoHTML(productData.content);
 
-    const $ = cheerio.load(htmlContent);
+    const contentHTML = productData.content || "";
+    const $ = cheerio.load(contentHTML);
+
     const toc: { id: string; text: string; tag: string }[] = [];
-    
+
     $("h1, h2, h3, h4, h5, h6").each((i, el) => {
       const id = `heading-${i}`;
-      $(el).attr("id", id);
+      $(el).attr("id", id); // اضافه کردن id
       toc.push({
         id,
         text: $(el).text(),
         tag: el.tagName.toLowerCase(),
       });
     });
-    
+
+    // گرفتن محتوای نهایی با id ها
     const newContent = $.html();
-    
+
+    console.log("TOC:", toc);
+    console.log("Content with IDs:", newContent.slice(0, 500));
 
     const product: Product = { ...productData, content: newContent ?? "", variants, toc };
     console.log("✅ Product response:", JSON.stringify(product, null, 2));
@@ -120,31 +122,5 @@ router.get("/:slug", async (req, res) => {
     });
   }
 });
-function tiptapJSONtoHTML(node: any): string {
-  if (!node) return "";
 
-  switch (node.type) {
-    case "doc":
-      return (node.content || []).map(tiptapJSONtoHTML).join("");
-    case "paragraph":
-      return `<p>${(node.content || []).map(tiptapJSONtoHTML).join("")}</p>`;
-    case "text":
-      return node.text || "";
-    case "heading":
-      const level = node.attrs?.level || 1;
-      return `<h${level}>${(node.content || []).map(tiptapJSONtoHTML).join("")}</h${level}>`;
-    case "bulletList":
-      return `<ul>${(node.content || []).map(tiptapJSONtoHTML).join("")}</ul>`;
-    case "orderedList":
-      return `<ol>${(node.content || []).map(tiptapJSONtoHTML).join("")}</ol>`;
-    case "listItem":
-      return `<li>${(node.content || []).map(tiptapJSONtoHTML).join("")}</li>`;
-    case "bold":
-      return `<strong>${(node.content || []).map(tiptapJSONtoHTML).join("")}</strong>`;
-    case "italic":
-      return `<em>${(node.content || []).map(tiptapJSONtoHTML).join("")}</em>`;
-    default:
-      return (node.content || []).map(tiptapJSONtoHTML).join("");
-  }
-}
 export default router;
