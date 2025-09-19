@@ -93,9 +93,11 @@ router.get("/:slug", async (req, res) => {
 
     if (typeof newContent === "string" && newContent.trim() !== "") {
       try {
-        const $ = cheerio.load(newContent);
+        // 📌 یک div wrapper اضافه می‌کنیم
+        const $ = cheerio.load(`<div id="wrapper">${newContent}</div>`);
 
-        $("h1, h2, h3, h4, h5, h6").each((i, el) => {
+        // همه هدینگ‌ها
+        $("#wrapper").find("h1, h2, h3, h4, h5, h6").each((i, el) => {
           const id = `heading-${i}`;
           $(el).attr("id", id);
           toc.push({
@@ -105,10 +107,10 @@ router.get("/:slug", async (req, res) => {
           });
         });
 
-        // بدون body، کل محتوا رو دوباره می‌گیریم
-        newContent = $.root().html() || newContent;
-      } catch (parseErr: any) {
-        console.error("❌ Cheerio parse error:", parseErr.message);
+        // محتوا رو دوباره بدون wrapper برمی‌گردونیم
+        newContent = $("#wrapper").html() || newContent;
+      } catch (err: any) {
+        console.error("❌ Cheerio parse error:", err.message);
         newContent = productData.content;
       }
     }
