@@ -1,6 +1,8 @@
 import express from "express";
 import { graphqlRequest } from "../../lib/graphqlClient";
 import cheerio from "cheerio";
+import { generateHTML } from '@tiptap/html';
+import StarterKit from '@tiptap/starter-kit';
 const router = express.Router();
 
 type Variant = {
@@ -89,15 +91,16 @@ router.get("/:slug", async (req, res) => {
     });
 
     let toc: { id: string; text: string; tag: string }[] = [];
-    let newContent: string | null = productData.content ?? null;
+    let newContent: string = "";
 
-    if (typeof newContent === "string" && newContent.trim() !== "") {
+    if (productData.content) {
       try {
-        // 📌 یک div wrapper اضافه می‌کنیم
-        const $ = cheerio.load(`<div id="wrapper">${newContent}</div>`);
+        // 1. تبدیل JSON tiptap به HTML
+        newContent = generateHTML(productData.content, [StarterKit]);
 
-        // همه هدینگ‌ها
-        $("#wrapper").find("h1, h2, h3, h4, h5, h6").each((i, el) => {
+        // 2. استخراج هدینگ‌ها
+        const $ = cheerio.load(newContent);
+        $("h1, h2, h3, h4, h5, h6").each((i, el) => {
           const id = `heading-${i}`;
           $(el).attr("id", id);
           toc.push({
@@ -107,11 +110,10 @@ router.get("/:slug", async (req, res) => {
           });
         });
 
-        // محتوا رو دوباره بدون wrapper برمی‌گردونیم
-        newContent = $("#wrapper").html() || newContent;
+        // 3. ذخیره HTML با id ها
+        newContent = $.html();
       } catch (err: any) {
-        console.error("❌ Cheerio parse error:", err.message);
-        newContent = productData.content;
+        console.error("❌ Error generating HTML or parsing:", err.message);
       }
     }
 
