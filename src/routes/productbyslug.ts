@@ -80,32 +80,39 @@ router.get("/:slug", async (req, res) => {
       const price: number =
         Array.isArray(v.prices)
           ? v.prices
-              .filter((p: any) => p.priceType === "regular")
-              .sort((a: any, b: any) => (b.createdAt || "").localeCompare(a.createdAt || ""))
-              .map((p: any) => p.amount ?? 0)[0] ?? 0
+            .filter((p: any) => p.priceType === "regular")
+            .sort((a: any, b: any) => (b.createdAt || "").localeCompare(a.createdAt || ""))
+            .map((p: any) => p.amount ?? 0)[0] ?? 0
           : 0;
 
       return { ...v, stock, price };
     });
-    let toc: { id: string; text: string; tag: string }[] = [];
-    let newContent = productData.content;
 
-    if (newContent) {
-      const $ = cheerio.load(newContent);
-      $("h1, h2, h3, h4").each((i, el) => {
-        const id = `heading-${i}`;
-        $(el).attr("id", id); // به هر عنوان id می‌دیم
-        toc.push({
-          id,
-          text: $(el).text(),
-          tag: el.tagName,
+    let toc: { id: string; text: string; tag: string }[] = [];
+    let newContent: string | null = productData.content ?? null;
+
+    if (typeof newContent === "string" && newContent.trim() !== "") {
+      try {
+        const $ = cheerio.load(newContent);
+        $("h1, h2, h3, h4, h5, h6").each((i, el) => {
+          const id = `heading-${i}`;
+          $(el).attr("id", id); // به هر عنوان id می‌دیم
+          toc.push({
+            id,
+            text: $(el).text(),
+            tag: el.tagName,
+          });
         });
-      });
-      newContent = $.html();
+        newContent = $.html();
+      } catch (parseErr: any) {
+        console.error("❌ Cheerio parse error:", parseErr.message);
+        // اگه cheerio شکست خورد، همون محتوای اصلی رو برمی‌گردونیم
+        newContent = productData.content;
+      }
     }
 
-    const product: Product = { ...productData, content: newContent, variants, toc };
-
+    const product: Product = { ...productData, content: newContent ?? "", variants, toc };
+    console.log("✅ Product response:", JSON.stringify(product, null, 2));
     return res.json({ product });
   } catch (err: any) {
     console.error("❌ Server error fetching product by slug:", err.message, err.stack);
