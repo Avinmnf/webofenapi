@@ -90,32 +90,23 @@ router.get("/:slug", async (req, res) => {
       return { ...v, stock, price };
     });
 
-    let toc: { id: string; text: string; tag: string }[] = [];
-    let newContent: string = "";
+    const htmlContent = tiptapJSONtoHTML(productData.content);
 
-    if (productData.content) {
-      try {
-        // 1. تبدیل JSON tiptap به HTML
-        newContent = generateHTML(productData.content, [StarterKit]);
-
-        // 2. استخراج هدینگ‌ها
-        const $ = cheerio.load(newContent);
-        $("h1, h2, h3, h4, h5, h6").each((i, el) => {
-          const id = `heading-${i}`;
-          $(el).attr("id", id);
-          toc.push({
-            id,
-            text: $(el).text(),
-            tag: el.tagName.toLowerCase(),
-          });
-        });
-
-        // 3. ذخیره HTML با id ها
-        newContent = $.html();
-      } catch (err: any) {
-        console.error("❌ Error generating HTML or parsing:", err.message);
-      }
-    }
+    const $ = cheerio.load(htmlContent);
+    const toc: { id: string; text: string; tag: string }[] = [];
+    
+    $("h1, h2, h3, h4, h5, h6").each((i, el) => {
+      const id = `heading-${i}`;
+      $(el).attr("id", id);
+      toc.push({
+        id,
+        text: $(el).text(),
+        tag: el.tagName.toLowerCase(),
+      });
+    });
+    
+    const newContent = $.html();
+    
 
     const product: Product = { ...productData, content: newContent ?? "", variants, toc };
     console.log("✅ Product response:", JSON.stringify(product, null, 2));
@@ -128,5 +119,31 @@ router.get("/:slug", async (req, res) => {
     });
   }
 });
+function tiptapJSONtoHTML(node: any): string {
+  if (!node) return "";
 
+  switch (node.type) {
+    case "doc":
+      return (node.content || []).map(tiptapJSONtoHTML).join("");
+    case "paragraph":
+      return `<p>${(node.content || []).map(tiptapJSONtoHTML).join("")}</p>`;
+    case "text":
+      return node.text || "";
+    case "heading":
+      const level = node.attrs?.level || 1;
+      return `<h${level}>${(node.content || []).map(tiptapJSONtoHTML).join("")}</h${level}>`;
+    case "bulletList":
+      return `<ul>${(node.content || []).map(tiptapJSONtoHTML).join("")}</ul>`;
+    case "orderedList":
+      return `<ol>${(node.content || []).map(tiptapJSONtoHTML).join("")}</ol>`;
+    case "listItem":
+      return `<li>${(node.content || []).map(tiptapJSONtoHTML).join("")}</li>`;
+    case "bold":
+      return `<strong>${(node.content || []).map(tiptapJSONtoHTML).join("")}</strong>`;
+    case "italic":
+      return `<em>${(node.content || []).map(tiptapJSONtoHTML).join("")}</em>`;
+    default:
+      return (node.content || []).map(tiptapJSONtoHTML).join("");
+  }
+}
 export default router;
