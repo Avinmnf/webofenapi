@@ -56,6 +56,7 @@ router.get("/:slug", async (req, res) => {
             prices { amount priceType createdAt }
             stockTransactions { quantity type }
           }
+            
         }
       }
     `;
