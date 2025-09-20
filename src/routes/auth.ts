@@ -60,7 +60,7 @@ router.post('/login', async (req, res) => {
       ...cookieOptionsBase,
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 روز
     });
-
+    console.log(token)
     res.json({ user });
   } catch (err) {
     console.error('Login error:', err);
