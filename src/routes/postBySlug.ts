@@ -176,7 +176,6 @@ router.get('/:slug', async (req, res) => {
   let slug: string;
   try {
     slug = decodeURIComponent(req.params.slug);
-    console.log("📌 Decoded slug:", slug);
   } catch (err) {
     console.error("❌ Invalid slug:", req.params.slug, err);
     return res.status(400).json({ error: "Invalid slug" });
@@ -210,7 +209,6 @@ router.get('/:slug', async (req, res) => {
 
     // پردازش محتوای HTML و تولید TOC
     const { toc, modifiedContent } = processHTMLContent(postData.content || '');
-    console.log("📋 Generated TOC with", toc.length, "items");
 
     const post: Post = {
       ...postData,
@@ -218,7 +216,6 @@ router.get('/:slug', async (req, res) => {
       modifiedContent
     };
 
-    console.log("✅ Post response with TOC and modified content");
     res.json({ post });
   } catch (error: any) {
     console.error('❌ Server error fetching post by slug:', error.message, error.stack);
