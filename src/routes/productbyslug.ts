@@ -183,7 +183,6 @@ function processHTMLContent(htmlContent: string): { toc: TOCItem[]; modifiedCont
 
 router.get("/:slug", async (req, res) => {
   let slug: string;
-
   try {
     slug = decodeURIComponent(req.params.slug);
     console.log("📌 Decoded slug:", slug);
