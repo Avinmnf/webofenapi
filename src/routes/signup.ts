@@ -5,41 +5,44 @@ import { graphqlRequest } from '../../lib/graphqlClient';
 const router = express.Router();
 
 router.post('/', async (req, res) => {
-  const { name, email, password } = req.body;
+  const { name, email, password, phone } = req.body;
 
-  if (!name || !email || !password) {
-    return res.status(400).json({ message: 'All fields are required' });
+  if (!name || !phone || !password) {
+    return res.status(400).json({ message: 'Name, phone and password are required' });
   }
 
   try {
-    // Check for existing user
+    // بررسی وجود کاربر با شماره تلفن
     const checkUser = await graphqlRequest(`
-      query ($email: String!) {
-        user(where: { email: $email }) { id }
+      query ($phone: String!) {
+        users(where: { phone: { equals: $phone } }) {
+          id
+        }
       }
-    `, { email });
+    `, { phone });
 
-    if (checkUser?.user) {
-      return res.status(400).json({ message: 'User already exists' });
+    if (checkUser?.users?.length) {
+      return res.status(400).json({ message: 'این شماره تلفن قبلاً در سامانه ثبت شده است' });
     }
 
-    // Create new user with default role: 'client'
+    // ایجاد کاربر جدید با نقش پیش‌فرض client
     const response = await graphqlRequest(`
       mutation ($data: UserCreateInput!) {
         createUser(data: $data) {
           id
           name
           email
+          phone
         }
       }
     `, {
       data: {
         name,
-        email,
+        email: email || `${phone}@guest.com`, // اگر ایمیل داده نشده باشه، ایمیل فرضی بساز
         password,
+        phone,
         role: { connect: { name: 'client' } }
       }
-
     });
 
     res.status(201).json({ user: response.createUser, message: 'User created successfully' });

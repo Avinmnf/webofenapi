@@ -22,6 +22,7 @@ router.get("/", async (req, res) => {
           id
           name
           email
+          phone
           role {
             id
             name
