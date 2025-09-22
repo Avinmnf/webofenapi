@@ -42,7 +42,9 @@ router.get("/", async (req, res) => {
     delayed
     deadline
     adminStatus
-    completionTime 
+    completionTime
+    completionReport
+    startTime
     variant {
       id
       product {

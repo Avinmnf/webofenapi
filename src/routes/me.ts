@@ -15,7 +15,7 @@ router.get("/", async (req, res) => {
     // verify using the SAME secret from auth.ts
     const decoded = jwt.verify(token, secret) as { userId: string };
     const userId = decoded.userId;
-
+    console.log(userId)
     const query = `
       query GetUser($id: ID!) {
         user(where: { id: $id }) {

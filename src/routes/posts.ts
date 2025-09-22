@@ -39,6 +39,7 @@ router.get('/', async (req, res) => {
           imageUrl
           imageAlt
           description
+          content
           createdAt
           category {
             id
