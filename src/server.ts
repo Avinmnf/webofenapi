@@ -30,6 +30,7 @@ import pagesviewRouter from './routes/pages-view'
 import getpagesviewsRouter from './routes/get-pages-view'
 import orderinputRouter from './routes/orderinput'
 import guesttokenRouter from './routes/guestToken'
+import ticketsRouter from './routes/tickets'
 
 const app = express();
 app.set('trust proxy', 1);
@@ -80,6 +81,7 @@ app.use('/pages-view', pagesviewRouter);
 app.use('/get-pages-views', getpagesviewsRouter);
 app.use('/guesttoken', guesttokenRouter);
 app.use('/orderinput', orderinputRouter);
+app.use('/tickets', ticketsRouter);
 
 // protect product-related and order routes with API key middleware 
 app.use('/products', apiKeyMiddleware, productsRouter);
