@@ -82,6 +82,7 @@ router.get("/", async (req, res) => {
 `;
 
     const data = await graphqlRequest(query, { userId });
+    console.log(JSON.stringify(data.orders, null, 2));
     res.json({ orders: data.orders || [] });
   } catch (err) {
     console.error("Failed to fetch orders:", err);
