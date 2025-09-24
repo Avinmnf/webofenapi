@@ -70,10 +70,8 @@ router.post('/login', async (req, res) => {
 
 // ---------- LOGOUT ----------
 router.post('/logout', (req, res) => {
-  // پاک کردن کوکی با همان path و domain
-  res.cookie('token', '', {
+  res.clearCookie('token', {
     ...cookieOptionsBase,
-    expires: new Date(0), // منقضی شده
   });
 
   res.json({ message: 'Logged out successfully' });
