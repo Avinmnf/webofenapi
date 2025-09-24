@@ -32,6 +32,7 @@ import orderinputRouter from './routes/orderinput'
 import guesttokenRouter from './routes/guestToken'
 import getviewbyslug from './routes/getviewbyslug'
 import ticketsRouter from './routes/tickets'
+import validateCouponRouter from './routes/validateCoupon'
 
 const app = express();
 app.set('trust proxy', 1);
@@ -88,6 +89,7 @@ app.use('/products', apiKeyMiddleware, productsRouter);
 app.use('/productbyslug', apiKeyMiddleware, productBySlugRouter);
 app.use('/related-products', apiKeyMiddleware, relatedProductsRouter);
 app.use('/tickets', ticketsRouter);
+app.use('/validateCoupon', validateCouponRouter);
 
 app.get('/', (req, res) => {
   res.send('API server is running');
