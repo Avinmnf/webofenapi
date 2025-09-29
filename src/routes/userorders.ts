@@ -1,4 +1,3 @@
-// routes/userorders.ts
 import express from "express";
 import jwt from "jsonwebtoken";
 import { graphqlRequest } from "../../lib/graphqlClient";
@@ -8,9 +7,8 @@ const router = express.Router();
 router.get("/", async (req, res) => {
   const token = req.cookies.token;
 
-  // If not logged in, just return empty orders
   if (!token) {
-    return res.json({ orders: [] });
+    return res.json({ orders: [], role: null });
   }
 
   let userId: string;
@@ -20,70 +18,80 @@ router.get("/", async (req, res) => {
     };
     userId = decoded.userId;
   } catch {
-    // Invalid token? treat as not logged in
-    return res.json({ orders: [] });
+    return res.json({ orders: [], role: null });
   }
 
   try {
     const query = `
-  query ($userId: ID!) {
-   orders(where: { user: { id: { equals: $userId } } }) {
-  id
-  customerName
-  totalPrice
-  status
-  createdAt
-  items {
-    id
-    quantity
-    originalPrice
-    finalPrice
-    status
-    delayed
-    deadline
-    adminStatus
-    completionTime
-    completionReport
-    startTime
-    variant {
-      id
-      product {
-        slug
-        id
-        title
-        inputFields {
+      query ($userId: ID!) {
+        users(where: { id: { equals: $userId } }) {
           id
-          label
-          placeholder
-          fieldType
-          required
+          name
+          role {
+            name
+          }
+          orders {
+            id
+            customerName
+            totalPrice
+            status
+            createdAt
+            items {
+              id
+              quantity
+              originalPrice
+              finalPrice
+              status
+              delayed
+              deadline
+              vipDeadline
+              adminStatus
+              completionTime
+              completionReport
+              startTime
+              variant {
+                id
+                product {
+                  slug
+                  id
+                  title
+                  inputFields {
+                    id
+                    label
+                    placeholder
+                    fieldType
+                    required
+                  }
+                }
+                attributeValues {
+                  value
+                  attribute { name }
+                }
+              }
+              inputValues {
+                id
+                value
+                field {
+                  id
+                  label
+                  placeholder
+                  fieldType
+                  required
+                }
+              }
+            }
+          }
         }
       }
-      attributeValues {
-        value
-        attribute { name }
-      }
-    }
-    inputValues {
-      id
-      value
-      field {
-        id
-        label
-        placeholder
-        fieldType
-        required
-      }
-    }
-  }
-}
-
-  }
-`;
+    `;
 
     const data = await graphqlRequest(query, { userId });
-    console.log(JSON.stringify(data.orders, null, 2));
-    res.json({ orders: data.orders || [] });
+    const user = data.users?.[0];
+
+    res.json({
+      orders: user?.orders || [],
+      role: user?.role?.name || null, // <-- this tells the frontend if the user is vipclient
+    });
   } catch (err) {
     console.error("Failed to fetch orders:", err);
     res.status(500).json({ error: "Internal server error" });
