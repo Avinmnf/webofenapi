@@ -9,7 +9,12 @@ dotenv.config();
 const router = express.Router();
 const secret = process.env.AUTH_SECRET!;
 
-type ItemIn = { variantId: string; quantity: number; originalPrice?: number; finalPrice?: number };
+type ItemIn = {
+  variantId: string;
+  quantity: number;
+  originalPrice?: number;
+  finalPrice?: number;
+};
 type GqlVariant = {
   id: string;
   product: {
@@ -138,7 +143,7 @@ router.post("/", async (req: Request, res: Response) => {
     // ---- Load coupon (if provided) ----
     const coupon = await loadCouponByCode(couponCode || null);
     console.log("Loaded coupon:", coupon); // Debug log
-    
+
     if (coupon) {
       const invalid = couponValidNow(coupon);
       console.log("Coupon validation result:", invalid); // Debug log
@@ -244,7 +249,7 @@ router.post("/", async (req: Request, res: Response) => {
       let afterDiscount = originalUnit;
       let appliedDiscountId: string | null = null;
       let catalogDiscountAmount = 0;
-      
+
       if (bestDiscount.percentage > 0) {
         afterDiscount = Math.max(
           0,
@@ -275,7 +280,12 @@ router.post("/", async (req: Request, res: Response) => {
       0
     );
 
-    console.log("Before coupon - Subtotal:", subtotal, "After discount:", afterDiscountTotal); // Debug log
+    console.log(
+      "Before coupon - Subtotal:",
+      subtotal,
+      "After discount:",
+      afterDiscountTotal
+    ); // Debug log
 
     // ---- Apply coupon if any ----
     let couponDiscountTotal = 0;
@@ -303,7 +313,12 @@ router.post("/", async (req: Request, res: Response) => {
         0
       );
 
-      console.log("Eligible subtotal for coupon:", eligibleSubtotal, "Min total required:", coupon.minTotal); // Debug log
+      console.log(
+        "Eligible subtotal for coupon:",
+        eligibleSubtotal,
+        "Min total required:",
+        coupon.minTotal
+      ); // Debug log
 
       // Min total check
       if (coupon.minTotal != null && eligibleSubtotal < coupon.minTotal) {
@@ -324,7 +339,7 @@ router.post("/", async (req: Request, res: Response) => {
 
       if (couponDiscountTotal > 0 && eligibleSubtotal > 0) {
         couponAppliedToOrder = true;
-        
+
         // Distribute coupon discount
         let remaining = couponDiscountTotal;
         eligibleIdx.forEach((idx, i) => {
@@ -333,7 +348,9 @@ router.post("/", async (req: Request, res: Response) => {
           const portion =
             i === eligibleIdx.length - 1
               ? remaining
-              : Math.floor((lineSubtotal / eligibleSubtotal) * couponDiscountTotal);
+              : Math.floor(
+                  (lineSubtotal / eligibleSubtotal) * couponDiscountTotal
+                );
           remaining -= portion;
 
           const perUnitReduction = Math.floor(portion / line.quantity);
@@ -351,7 +368,14 @@ router.post("/", async (req: Request, res: Response) => {
     const discountTotal = subtotal - afterDiscountTotal;
     const totalPrice = afterDiscountTotal;
 
-    console.log("Final totals - Subtotal:", subtotal, "Discount:", discountTotal, "Total:", totalPrice); // Debug log
+    console.log(
+      "Final totals - Subtotal:",
+      subtotal,
+      "Discount:",
+      discountTotal,
+      "Total:",
+      totalPrice
+    ); // Debug log
     console.log("Coupon applied to order:", couponAppliedToOrder); // Debug log
 
     // ---- Create Order ----
@@ -364,13 +388,13 @@ router.post("/", async (req: Request, res: Response) => {
       customerName,
       customerPhone,
       address,
-      status: "pending",
+      status: "not_payed",
       subtotal,
       discountTotal,
       totalPrice,
       user: { connect: { id: userId } },
     };
-    
+
     // Only connect coupon if it was actually applied to the order
     if (coupon && couponAppliedToOrder) {
       orderInput.coupon = { connect: { id: coupon.id } };
@@ -395,7 +419,7 @@ router.post("/", async (req: Request, res: Response) => {
         createStockTransaction(data: $data) { id }
       }
     `;
-    
+
     const productFieldsQuery = `
       query ($productId: ID!) {
         product(where: { id: $productId }) {
@@ -417,8 +441,9 @@ router.post("/", async (req: Request, res: Response) => {
     `;
 
     for (const l of lines) {
-      const totalDiscountAmount = (l.originalUnit * l.quantity) - (l.finalUnit * l.quantity);
-      
+      const totalDiscountAmount =
+        l.originalUnit * l.quantity - l.finalUnit * l.quantity;
+
       const itemData: any = {
         order: { connect: { id: orderId } },
         variant: { connect: { id: l.variantId } },
@@ -427,11 +452,11 @@ router.post("/", async (req: Request, res: Response) => {
         finalPrice: l.finalUnit,
         discountAmount: totalDiscountAmount,
       };
-      
+
       if (l.discountId) {
         itemData.appliedDiscount = { connect: { id: l.discountId } };
       }
-      
+
       // Only connect coupon to items that actually received coupon discount
       if (coupon && l.couponApplied) {
         itemData.appliedCoupon = { connect: { id: coupon.id } };
@@ -488,13 +513,13 @@ router.post("/", async (req: Request, res: Response) => {
       console.log("Coupon usage count incremented"); // Debug log
     }
 
-    return res.json({ 
-      success: true, 
+    return res.json({
+      success: true,
       orderId,
       subtotal,
-      discountTotal, 
+      discountTotal,
       totalPrice,
-      couponApplied: couponAppliedToOrder
+      couponApplied: couponAppliedToOrder,
     });
   } catch (e) {
     console.error("Order error:", e);

@@ -33,6 +33,7 @@ import guesttokenRouter from './routes/guestToken'
 import getviewbyslug from './routes/getviewbyslug'
 import ticketsRouter from './routes/tickets'
 import validateCouponRouter from './routes/validateCoupon'
+import zarinpalRouter from './routes/zarinpal'
 
 const app = express();
 app.set('trust proxy', 1);
@@ -90,6 +91,7 @@ app.use('/productbyslug', apiKeyMiddleware, productBySlugRouter);
 app.use('/related-products', apiKeyMiddleware, relatedProductsRouter);
 app.use('/tickets', ticketsRouter);
 app.use('/validateCoupon', validateCouponRouter);
+app.use('/zarinpal', zarinpalRouter);
 
 app.get('/', (req, res) => {
   res.send('API server is running');
