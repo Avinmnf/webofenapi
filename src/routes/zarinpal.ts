@@ -209,7 +209,7 @@ router.get("/verify", async (req: Request, res: Response) => {
               },
             }),
           });
-
+ 
           const altUpdateJson = await altUpdateRes.json();
           console.log("📊 Alternative update response:", altUpdateJson);
 
