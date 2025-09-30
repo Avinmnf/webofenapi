@@ -77,7 +77,9 @@ router.put("/", async (req, res) => {
       mutation ($id: ID!, $vipDeadline: DateTime) {
         updateOrderItem(
           where: { id: $id },
-          data: { vipDeadline: $vipDeadline }
+          data: { vipDeadline: $vipDeadline,
+          deadline: $vipDeadline
+          }
         ) {
           id
           vipDeadline
