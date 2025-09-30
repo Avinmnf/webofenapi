@@ -34,6 +34,7 @@ import getviewbyslug from './routes/getviewbyslug'
 import ticketsRouter from './routes/tickets'
 import validateCouponRouter from './routes/validateCoupon'
 import zarinpalRouter from './routes/zarinpal'
+import vipdeadlineRouter from './routes/vipdeadline'
 
 const app = express();
 app.set('trust proxy', 1);
@@ -92,6 +93,7 @@ app.use('/related-products', apiKeyMiddleware, relatedProductsRouter);
 app.use('/tickets', ticketsRouter);
 app.use('/validateCoupon', validateCouponRouter);
 app.use('/zarinpal', zarinpalRouter);
+app.use('/vipdeadline', vipdeadlineRouter);
 
 app.get('/', (req, res) => {
   res.send('API server is running');
