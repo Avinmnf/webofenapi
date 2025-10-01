@@ -35,6 +35,7 @@ import ticketsRouter from './routes/tickets'
 import validateCouponRouter from './routes/validateCoupon'
 import zarinpalRouter from './routes/zarinpal'
 import vipdeadlineRouter from './routes/vipdeadline'
+import formRouter from './routes/form'
 
 const app = express();
 app.set('trust proxy', 1);
@@ -94,6 +95,7 @@ app.use('/tickets', ticketsRouter);
 app.use('/validateCoupon', validateCouponRouter);
 app.use('/zarinpal', zarinpalRouter);
 app.use('/vipdeadline', vipdeadlineRouter);
+app.use('/form', formRouter);
 
 app.get('/', (req, res) => {
   res.send('API server is running');
