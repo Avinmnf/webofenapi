@@ -3,6 +3,7 @@ import express, { Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import dotenv from "dotenv";
 import { graphqlRequest } from "../../lib/graphqlClient";
+import { sendSms } from "../../lib/orderSms";
 
 dotenv.config();
 
@@ -105,6 +106,7 @@ function couponValidNow(c: Coupon): string | null {
     return "Coupon usage limit reached";
   return null;
 }
+
 
 router.post("/", async (req: Request, res: Response) => {
   // ---- Auth ----
@@ -498,6 +500,9 @@ router.post("/", async (req: Request, res: Response) => {
         }
       }
     }
+    // After order items and stock transactions creation
+    // ---- After order creation ----
+
 
     // ---- Increment coupon usage count ----
     if (coupon && couponAppliedToOrder) {

@@ -1,5 +1,7 @@
 // routes/proxy/zarinpal.ts
 import { Router, Request, Response } from "express";
+import { graphqlRequest } from "../../lib/graphqlClient";
+import { sendSms } from "../../lib/orderSms";
 
 const router = Router();
 
@@ -11,7 +13,115 @@ const ZARINPAL_API_BASE =
 const MERCHANT_ID = process.env.ZARINPAL_MERCHANT_ID as string;
 const GRAPHQL_URL = process.env.NEXT_PUBLIC_GRAPHQL_URL as string;
 const FRONTEND_URL = process.env.NEXT_PUBLIC_WEBOFEN || "http://localhost:3002";
+function formatPhoneNumber(phone: string): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, ""); // remove non-digits
+  if (digits.startsWith("989") && digits.length === 12) return digits;
+  if (digits.startsWith("09") && digits.length === 11)
+    return "98" + digits.slice(1);
+  if (digits.startsWith("9") && digits.length === 10) return "98" + digits;
+  return null;
+}
 
+async function sendOrderCreatedSmsToAdmins({
+  orderId,
+  customerName,
+  totalPrice,
+}: {
+  orderId: string;
+  customerName: string;
+  totalPrice: number;
+}) {
+  try {
+    const smsEventQuery = `
+      query {
+        smsEvents(where: { 
+          value: { equals: "new_order" }, 
+          isActive: { equals: true } 
+        }) {
+          id
+          patternCode
+          variables
+          roles { id name users { id name phone } }
+        }
+      }
+    `;
+    const smsEventRes = await graphqlRequest(smsEventQuery, {});
+    const smsEvent = smsEventRes.smsEvents?.[0];
+
+    if (!smsEvent) {
+      console.warn("[SMS] No active 'new_order' SMS event found");
+      return;
+    }
+
+    const adminPhonesSet = new Set<string>();
+    for (const role of smsEvent.roles) {
+      for (const user of role.users) {
+        const formatted = formatPhoneNumber(user.phone);
+        if (formatted) adminPhonesSet.add(formatted);
+      }
+    }
+    const adminPhones = Array.from(adminPhonesSet);
+
+    if (adminPhones.length === 0) {
+      console.warn("[SMS] No valid admin phone numbers found");
+      return;
+    }
+
+    const smsVars: Record<string, any> = {};
+
+    // Fill all required variables for this pattern
+    for (const varName of smsEvent.variables || []) {
+      switch (varName) {
+        case "id":
+          smsVars[varName] = orderId;
+          break;
+        case "customer_name":
+          smsVars[varName] = customerName;
+          break;
+        case "total_price":
+          smsVars[varName] = totalPrice;
+          break;
+        default:
+          smsVars[varName] = ""; // fallback empty string
+      }
+    }
+
+    const smsResults = await sendSms({
+      phones: adminPhones,
+      patternCode: smsEvent.patternCode,
+      variables: smsVars,
+    });
+
+    if (!smsResults) return;
+
+    for (const phone of adminPhones) {
+      await graphqlRequest(
+        `
+        mutation ($data: SmsLogCreateInput!) {
+          createSmsLog(data: $data) { id }
+        }
+      `,
+        {
+          data: {
+            order: { connect: { id: orderId } },
+            user: null,
+            event: { connect: { id: smsEvent.id } },
+            eventType: "order_admin",
+            statusValue: smsResults[phone]?.includes("Sent")
+              ? "sent"
+              : "failed",
+            message: `Order created SMS sent to ${phone}: ${smsResults[phone]}`,
+          },
+        }
+      );
+    }
+
+    console.log(`[SMS] Order-created SMS sent to ${adminPhones.length} admins`);
+  } catch (err) {
+    console.error("Error sending order-created SMS to admins:", err);
+  }
+}
 // 🔵 Request payment (unchanged)
 router.post("/request", async (req: Request, res: Response) => {
   try {
@@ -70,12 +180,10 @@ router.post("/request", async (req: Request, res: Response) => {
       });
     }
 
-    return res
-      .status(400)
-      .json({
-        success: false,
-        message: data.errors || "Payment request failed",
-      });
+    return res.status(400).json({
+      success: false,
+      message: data.errors || "Payment request failed",
+    });
   } catch (err) {
     console.error("Zarinpal request error:", err);
     return res.status(500).json({ success: false, message: "Server error" });
@@ -92,7 +200,9 @@ router.get("/verify", async (req: Request, res: Response) => {
     console.log("🔍 Verification started:", { Authority, Status, orderId });
 
     if (!Authority || !Status || !orderId || Status !== "OK") {
-      console.error("❌ Payment verification failed: missing parameters or Status not OK");
+      console.error(
+        "❌ Payment verification failed: missing parameters or Status not OK"
+      );
       return res.redirect(`${FRONTEND_URL}/payment-fail`);
     }
 
@@ -103,7 +213,8 @@ router.get("/verify", async (req: Request, res: Response) => {
           id 
           totalPrice 
           status 
-          transactionId 
+          transactionId
+          customerName
         }
       }
     `;
@@ -125,7 +236,12 @@ router.get("/verify", async (req: Request, res: Response) => {
       return res.redirect(`${FRONTEND_URL}/payment/fail`);
     }
 
-    console.log("✅ Order found - current status:", currentStatus, "totalPrice:", totalPrice);
+    console.log(
+      "✅ Order found - current status:",
+      currentStatus,
+      "totalPrice:",
+      totalPrice
+    );
 
     // Verify with Zarinpal
     const verifyRes = await fetch(`${ZARINPAL_API_BASE}/verify.json`, {
@@ -178,17 +294,24 @@ router.get("/verify", async (req: Request, res: Response) => {
       });
 
       const updateJson = await updateRes.json();
-      console.log("📊 GraphQL update response:", JSON.stringify(updateJson, null, 2));
+      console.log(
+        "📊 GraphQL update response:",
+        JSON.stringify(updateJson, null, 2)
+      );
 
       let orderUpdateSucceeded = false;
-      
+
       if (updateJson.errors) {
         console.error("❌ GraphQL update order errors:", updateJson.errors);
 
         // Try alternative: update only status without transactionId
-        if (updateJson.errors.some((error: any) => error.message?.includes("transactionId"))) {
+        if (
+          updateJson.errors.some((error: any) =>
+            error.message?.includes("transactionId")
+          )
+        ) {
           console.log("🔄 Trying alternative update without transactionId...");
-          
+
           const altUpdateMutation = `
             mutation UpdateOrderStatus($id: ID!, $status: String!) {
               updateOrder(where: { id: $id }, data: { status: $status }) { 
@@ -209,13 +332,15 @@ router.get("/verify", async (req: Request, res: Response) => {
               },
             }),
           });
- 
+
           const altUpdateJson = await altUpdateRes.json();
           console.log("📊 Alternative update response:", altUpdateJson);
 
           if (!altUpdateJson.errors) {
             orderUpdateSucceeded = true;
-            console.log("✅ Order status updated successfully (without transactionId)");
+            console.log(
+              "✅ Order status updated successfully (without transactionId)"
+            );
           }
         }
       } else {
@@ -227,9 +352,15 @@ router.get("/verify", async (req: Request, res: Response) => {
       const successParams = new URLSearchParams({
         paymentSuccess: "true",
         ...(ref_id && { ref_id: String(ref_id) }),
-        ...(!orderUpdateSucceeded && { orderUpdate: "failed" })
+        ...(!orderUpdateSucceeded && { orderUpdate: "failed" }),
       });
+      const customerName = orderData.data?.order?.customerName || "مشتری";
 
+      await sendOrderCreatedSmsToAdmins({
+        orderId,
+        customerName,
+        totalPrice,
+      });
       const successUrl = `${FRONTEND_URL}/payment/success?${successParams.toString()}`;
       console.log("📍 Redirecting to success page:", successUrl);
 
