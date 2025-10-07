@@ -2,6 +2,7 @@
 import { Router, Request, Response } from "express";
 import { graphqlRequest } from "../../lib/graphqlClient";
 import { sendSms } from "../../lib/orderSms";
+import { sendPaymentSuccessSmsToUser } from "./sendPaymentSuccessSms";
 
 const router = Router();
 
@@ -215,6 +216,7 @@ router.get("/verify", async (req: Request, res: Response) => {
           status 
           transactionId
           customerName
+          customerPhone
         }
       }
     `;
@@ -361,6 +363,22 @@ router.get("/verify", async (req: Request, res: Response) => {
         customerName,
         totalPrice,
       });
+
+      // After fetching orderData from GraphQL
+      const order = orderData.data?.order;
+
+      if (!order) {
+        console.error("❌ Order not found for payment success SMS");
+      } else {
+        // Send user payment_success SMS
+        await sendPaymentSuccessSmsToUser({
+          orderId: order.id,
+          customerName: order.customerName,
+          customerPhone: order.customerPhone,
+          totalPrice: order.totalPrice,
+        });
+      }
+
       const successUrl = `${FRONTEND_URL}/payment/success?${successParams.toString()}`;
       console.log("📍 Redirecting to success page:", successUrl);
 

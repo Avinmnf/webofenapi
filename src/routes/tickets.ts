@@ -2,6 +2,7 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import { graphqlRequest } from "../../lib/graphqlClient";
 import { sendSms } from "../../lib/orderSms";
+import { sendTicketCreatedSmsToUser } from "./ticketSms";
 
 const router = express.Router();
 
@@ -200,8 +201,14 @@ router.post("/", async (req, res) => {
       return res
         .status(400)
         .json({ error: "Title and description are required" });
-
-    const roleQuery = `query ($userId: ID!) { user(where: { id: $userId }) { role { name } } }`;
+    const roleQuery = `
+  query ($userId: ID!) {
+    user(where: { id: $userId }) {
+      role { name }
+      phone
+    }
+  }
+`;
     const roleData = await graphqlRequest(roleQuery, { userId });
     if (!["client", "vipclient"].includes(roleData.user.role?.name)) {
       return res.status(403).json({ error: "Only clients can create tickets" });
@@ -235,7 +242,11 @@ router.post("/", async (req, res) => {
       title: data.createTicket.title,
       priority: data.createTicket.priority,
     });
-
+    await sendTicketCreatedSmsToUser({
+      ticketId: data.createTicket.id,
+      userId,
+      userPhone: req.body.userPhone || roleData.user.phone,
+    });
     res.status(201).json({ ticket: data.createTicket });
   } catch (err) {
     console.error("Failed to create ticket:", err);
