@@ -1,18 +1,19 @@
-import express from 'express';
-import { graphqlRequest } from '../../lib/graphqlClient';
+import express from "express";
+import { graphqlRequest } from "../../lib/graphqlClient";
+
 const router = express.Router();
 
-router.get('/', async (req, res) => {
+router.get("/", async (req, res) => {
   try {
     // Extract and parse query parameters with defaults
     const {
-      status = 'published',
+      status = "published",
       category,
       tag,
-      limit = '10',
-      skip = '0',
-      sort = 'createdAt',
-      order = 'desc',
+      limit = "10",
+      skip = "0",
+      sort = "createdAt",
+      order = "desc",
     } = req.query;
 
     // Convert limit and skip to numbers safely
@@ -28,11 +29,11 @@ router.get('/', async (req, res) => {
     // Build orderBy array for sorting
     const orderBy = [{ [sort as string]: order as string }];
 
-    // GraphQL query with variables for filters, pagination, sorting
+    // GraphQL query (without `take` and `skip` since they are not valid in the API)
     const query = `
-      query Posts($filters: PostWhereInput, $take: Int, $skip: Int, $orderBy: [PostOrderByInput!]) {
+      query Posts($filters: PostWhereInput, $orderBy: [PostOrderByInput!]) {
         postsCount(where: $filters)
-        posts(where: $filters, take: $take, skip: $skip, orderBy: $orderBy) {
+        posts(where: $filters, orderBy: $orderBy) {
           id
           title
           slug
@@ -54,22 +55,36 @@ router.get('/', async (req, res) => {
 
     const variables = {
       filters,
-      take,
-      skip: offset,
       orderBy,
     };
 
     // Fetch data from Keystone
     const data = await graphqlRequest(query, variables);
 
+    // Slice posts on the server side to respect limit and skip
+    const postsArray = Array.isArray(data.posts) ? data.posts : [];
+    const postsLimited = postsArray.slice(offset, offset + take);
+
+    console.log("Offset:", offset, "Take:", take);
+    console.log(
+      "Posts array length:",
+      postsArray.length,
+      "Returning:",
+      postsLimited.length
+    );
+
     // Return posts with total count for pagination
     res.json({
       total: data.postsCount,
-      posts: data.posts,
+      posts: postsLimited,
     });
+
+    console.log(
+      `Total posts: ${data.postsCount}, Returning: ${postsLimited.length}`
+    );
   } catch (error) {
-    console.error('Failed to fetch posts:', error);
-    res.status(500).json({ error: 'Failed to fetch posts' });
+    console.error("Failed to fetch posts:", error);
+    res.status(500).json({ error: "Failed to fetch posts" });
   }
 });
 
