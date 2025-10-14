@@ -218,6 +218,7 @@ router.get("/:slug", async (req, res) => {
 
   try {
     const data = await graphqlRequest(query, { slug });
+    console.log(data)
     const postData = data?.posts?.[0];
 
     if (!postData) {
