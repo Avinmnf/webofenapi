@@ -39,6 +39,9 @@ import vipdeadlineRouter from './routes/vipdeadline'
 import formRouter from './routes/form'
 import reactionsRouter from './routes/reactions'
 import getreactionsRouter from './routes/getReactions'
+import reactionsgetRouter from './routes/reactions-get'
+import rateproductsRouter from './routes/rate-product'
+import rateproductgetRouter from './routes/rateproduct-get'
 
 const app = express();
 app.set('trust proxy', 1);
@@ -102,6 +105,9 @@ app.use('/vipdeadline', vipdeadlineRouter);
 app.use('/form', formRouter);
 app.use('/reactions', reactionsRouter);
 app.use('/getReactions', getreactionsRouter);
+app.use('/reactions-get', reactionsgetRouter);
+app.use('/rate-product', rateproductsRouter);
+app.use('/rateproduct-get', rateproductgetRouter);
 
 app.get('/', (req, res) => {
   res.send('API server is running');

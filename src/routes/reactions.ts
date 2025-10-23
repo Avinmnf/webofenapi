@@ -1,118 +1,108 @@
-import express from "express";
+import express, { Request, Response } from "express";
 import { graphqlRequest } from "../../lib/graphqlClient";
 
 const router = express.Router();
 
-// POST /api/reactions
-// body: { userId?, guestId?, module: "post"|"product", targetId, value }
-router.post("/", async (req, res) => {
-  let { userId, guestId, module, targetId, value } = req.body;
+router.post("/", async (req: Request, res: Response) => {
+  const { guestId, module, targetId, value } = req.body;
 
-  if ((!userId && !guestId) || !module || !targetId || value == null) {
+  if (!guestId || !module || !targetId || !value) {
     return res.status(400).json({
-      error: "userId or guestId, module, targetId, value are required",
+      success: false,
+      error: "guestId, module, targetId, and value (like/dislike) are required",
     });
   }
 
   if (!["post", "product"].includes(module)) {
-    return res.status(400).json({ error: "Invalid module type" });
+    return res.status(400).json({ success: false, error: "Invalid module type" });
   }
 
   try {
-    // 1️⃣ Fetch ReactionType for this module
+    // 1️⃣ Get the ReactionType for this module
     const typeQuery = `
-      query ReactionTypeForModule($module: String!) {
+      query ReactionTypesForModule($module: String!) {
         reactionSettings(where: { module: { equals: $module } }) {
+          reactionTypes { id name type }
+        }
+      }
+    `;
+
+    const typeRes = await graphqlRequest(typeQuery, { module });
+    const reactionTypes = typeRes.reactionSettings?.[0]?.reactionTypes || [];
+
+    const reactionType = reactionTypes.find(
+      (r: { id: string; name: string }) =>
+        r.name.toLowerCase() === value.toLowerCase()
+    );
+
+    if (!reactionType) {
+      return res.status(400).json({
+        success: false,
+        error: `ReactionType '${value}' not found for module '${module}'`,
+      });
+    }
+
+    const reactionTypeId = reactionType.id;
+
+    // 2️⃣ Check if this guest already reacted to ANY reaction type on this post
+    const checkQuery = `
+      query CheckReaction($guestId: String!, $targetId: ID!) {
+        reactions(where: {
+          guestId: { equals: $guestId },
+          ${module}: { id: { equals: $targetId } }
+        }) {
+          id
+          reactionType { id name }
+        }
+      }
+    `;
+
+    const checkRes = await graphqlRequest(checkQuery, {
+      guestId,
+      targetId,
+    });
+
+    if (checkRes.reactions?.length > 0) {
+      return res.status(400).json({
+        success: false,
+        error: "شما قبلا به این پست واکنش داده اید.",
+        existingReaction: checkRes.reactions[0],
+      });
+    }
+
+    // 3️⃣ Create new reaction for guest
+    const mutation = `
+      mutation CreateReaction($reactionTypeId: ID!, $targetId: ID!, $guestId: String!) {
+        createReaction(
+          data: {
+            guestId: $guestId,
+            reactionType: { connect: { id: $reactionTypeId } },
+            ${module}: { connect: { id: $targetId } }
+          }
+        ) {
+          id
+          guestId
           reactionType { id name type }
         }
       }
     `;
-    const typeRes = await graphqlRequest(typeQuery, { module });
-    const reactionType = typeRes.reactionSettings?.[0]?.reactionType;
-    if (!reactionType) return res.status(400).json({ error: "No ReactionType found" });
-    const reactionTypeId = reactionType.id;
 
-    // 2️⃣ Validate userId exists in DB
-    if (userId) {
-      const userCheckQuery = `
-        query CheckUser($userId: ID!) {
-          user(where: { id: $userId }) { id }
-        }
-      `;
-      const userCheckRes = await graphqlRequest(userCheckQuery, { userId });
-      if (!userCheckRes.user) {
-        console.warn(`User ${userId} does not exist, using guestId instead`);
-        userId = undefined;
-        if (!guestId) {
-          return res.status(400).json({ error: "Invalid userId and no guestId provided" });
-        }
-      }
-    }
+    const result = await graphqlRequest(mutation, {
+      reactionTypeId,
+      targetId,
+      guestId,
+    });
 
-    // 3️⃣ Check for any existing reaction (strict, all reactions)
-    let existingReaction: any = null;
-    const checkQuery = userId
-      ? `
-        query CheckReaction($userId: ID!, $targetId: ID!) {
-          reactions(where: {
-            user: { id: { equals: $userId } },
-            ${module}: { id: { equals: $targetId } }
-          }) { id }
-        }
-      `
-      : `
-        query CheckReaction($guestId: String!, $targetId: ID!) {
-          reactions(where: {
-            guestId: { equals: $guestId },
-            ${module}: { id: { equals: $targetId } }
-          }) { id }
-        }
-      `;
-
-    const checkRes = userId
-      ? await graphqlRequest(checkQuery, { userId, targetId })
-      : await graphqlRequest(checkQuery, { guestId, targetId });
-
-    if (checkRes.reactions?.length) {
-      // If any reaction exists, return error instead of creating duplicate
-      return res.status(400).json({
-        error: "You have already reacted to this item",
-        reaction: checkRes.reactions[0],
-      });
-    }
-
-    // 4️⃣ Create new reaction
-    const mutation = `
-      mutation CreateReaction(
-        $reactionTypeId: ID!, $value: Int!, $targetId: ID!
-        ${userId ? ", $userId: ID!" : ""}
-        ${guestId ? ", $guestId: String!" : ""}
-      ) {
-        createReaction(
-          data: {
-            reactionType: { connect: { id: $reactionTypeId } },
-            value: $value,
-            ${userId ? "user: { connect: { id: $userId } }" : ""}
-            ${guestId ? "guestId: $guestId" : ""}
-            ${module}: { connect: { id: $targetId } }
-          }
-        ) {
-          id user { id name } guestId reactionType { id name type } value
-        }
-      }
-    `;
-
-    const mutationVars: any = { reactionTypeId, value, targetId };
-    if (userId) mutationVars.userId = userId;
-    if (guestId) mutationVars.guestId = guestId;
-
-    const result = await graphqlRequest(mutation, mutationVars);
-    const reaction = result.createReaction;
-
-    res.json({ success: true, reaction });
-  } catch (error: any) {
-    console.error("Failed to save reaction:", error);
-    res.status(500).json({ error: "Failed to save reaction" });
+    res.json({ 
+      success: true, 
+      reaction: result.createReaction 
+    });
+  } catch (error) {
+    console.error("❌ Failed to save guest reaction:", error);
+    res.status(500).json({ 
+      success: false, 
+      error: "Failed to save reaction" 
+    });
   }
 });
 
