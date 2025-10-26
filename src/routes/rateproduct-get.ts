@@ -1,63 +1,91 @@
-// /api/proxy/reactions/rate-product/[productId].ts
+// src/routes/rateproduct-get.ts
 import express, { Request, Response } from "express";
 import { graphqlRequest } from "../../lib/graphqlClient";
 
 const router = express.Router();
+
 router.get("/:productId", async (req: Request, res: Response) => {
   const { productId } = req.params;
-  const userId = req.query.userId as string | undefined; // logged-in user
+  const { userId } = req.query as { userId?: string };
 
   if (!productId) {
     return res.status(400).json({ success: false, error: "productId is required" });
   }
 
   try {
-    // 1️⃣ Fetch all star ratings for this product
-    const query = `
-      query GetRatings($productId: ID!) {
-        reactions(where: { product: { id: { equals: $productId } }, reactionType: { type: { equals: "star" } } }) {
-          id
-          user { id }  # reference the logged-in user
-          value
+    // 1️⃣ Fetch star reaction type for products
+    const typeQuery = `
+      query ReactionTypesForProduct {
+        reactionSettings(where: { module: { equals: "product" } }) {
+          reactionTypes {
+            id
+            type
+            maxStars
+          }
         }
       }
     `;
+    const typeRes = await graphqlRequest(typeQuery, {});
+    const reactionTypes = typeRes.reactionSettings?.[0]?.reactionTypes || [];
+    const rateType = reactionTypes.find((r: any) => r.type === "star");
 
-    const data = await graphqlRequest(query, { productId });
-    const ratings = data.reactions || [];
-
-    // 2️⃣ Calculate total per star and average
-    const counts: Record<number, number> = {};
-    let totalValue = 0;
-
-    ratings.forEach((r: { value: number }) => {
-      const val = r.value || 0;
-      counts[val] = (counts[val] || 0) + 1;
-      totalValue += val;
-    });
-
-    const average = ratings.length > 0 ? totalValue / ratings.length : 0;
-
-    // 3️⃣ Get current user's rating
-    let userRating: number | null = null;
-    if (userId) {
-      const userReaction = ratings.find((r: { user: { id: string } }) => r.user.id === userId);
-      userRating = userReaction?.value || null;
+    if (!rateType) {
+      // No star type found, return empty rating
+      return res.json({
+        productId,
+        totalRatings: 0,
+        counts: {},
+        average: 0,
+        userRating: null,
+        maxStars: 5,
+      });
     }
 
-    res.json({
-      success: true,
+    // 2️⃣ Fetch all reactions for this product
+    const reactionsQuery = `
+      query Ratings($productId: ID!) {
+        reactions(where: { product: { id: { equals: $productId } }, reactionType: { id: { equals: "${rateType.id}" } } }) {
+          value
+          user { id }
+        }
+      }
+    `;
+    const totalsRes = await graphqlRequest(reactionsQuery, { productId });
+    const reactions = totalsRes.reactions || [];
+
+    const counts: Record<number, number> = {};
+    let total = 0;
+
+    reactions.forEach((r: any) => {
+      counts[r.value] = (counts[r.value] || 0) + 1;
+      total += r.value;
+    });
+
+    const totalRatings = reactions.length;
+    const average = totalRatings > 0 ? total / totalRatings : 0;
+    const userRating = userId
+      ? reactions.find((r: any) => r.user?.id === userId)?.value ?? null
+      : null;
+
+    return res.json({
       productId,
-      totalRatings: ratings.length,
+      totalRatings,
       counts,
       average,
       userRating,
+      maxStars: rateType.maxStars || 5,
     });
   } catch (error) {
-    console.error("Error fetching product ratings:", error);
-    res.status(500).json({ success: false, error: "Failed to fetch ratings" });
+    console.error("Failed to fetch product ratings:", error);
+    return res.status(500).json({
+      productId,
+      totalRatings: 0,
+      counts: {},
+      average: 0,
+      userRating: null,
+      maxStars: 5,
+    });
   }
 });
-
 
 export default router;

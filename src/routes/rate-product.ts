@@ -1,16 +1,14 @@
-// /api/proxy/reactions/rate-product.ts
+// src/routes/rate-product.ts
 import express, { Request, Response } from "express";
 import { graphqlRequest } from "../../lib/graphqlClient";
 
 const router = express.Router();
+
 router.post("/", async (req: Request, res: Response) => {
   const { userId, productId, value } = req.body;
 
   if (!userId || !productId || value === undefined) {
-    return res.status(400).json({
-      success: false,
-      error: "userId, productId, and value are required",
-    });
+    return res.status(400).json({ success: false, error: "userId, productId, and value are required" });
   }
 
   if (typeof value !== "number" || value < 1) {
@@ -18,10 +16,10 @@ router.post("/", async (req: Request, res: Response) => {
   }
 
   try {
-    // 1️⃣ Fetch the star reaction type for products
+    // 1️⃣ Fetch star reaction type for products
     const typeQuery = `
       query ReactionTypesForProduct {
-        reactionSettings(where: { module: "product" }) {
+        reactionSettings(where: { module: { equals: "product" } }) {
           reactionTypes {
             id
             type
@@ -30,7 +28,6 @@ router.post("/", async (req: Request, res: Response) => {
         }
       }
     `;
-
     const typeRes = await graphqlRequest(typeQuery, {});
     const reactionTypes = typeRes.reactionSettings?.[0]?.reactionTypes || [];
     const rateType = reactionTypes.find((r: any) => r.type === "star");
@@ -46,23 +43,44 @@ router.post("/", async (req: Request, res: Response) => {
     // 2️⃣ Check if user already rated this product
     const checkQuery = `
       query CheckReaction($userId: ID!, $productId: ID!) {
-        reactions(where: {
-          user: { id: { equals: $userId } },
-          product: { id: { equals: $productId } }
+        reactions(where: { 
+          AND: [
+            { user: { id: { equals: $userId } } },
+            { product: { id: { equals: $productId } } }
+          ]
         }) {
           id
+          value
         }
       }
     `;
-
     const checkRes = await graphqlRequest(checkQuery, { userId, productId });
+    const existingReaction = checkRes.reactions?.[0];
 
-    if (checkRes.reactions?.length > 0) {
-      return res.status(400).json({ success: false, error: "You have already rated this product" });
+    // 3️⃣ If rating exists, update it — otherwise create a new one
+    if (existingReaction) {
+      const updateMutation = `
+        mutation UpdateRating($id: ID!, $value: Int!) {
+          updateReaction(where: { id: $id }, data: { value: $value }) {
+            id
+            value
+          }
+        }
+      `;
+      const updateRes = await graphqlRequest(updateMutation, {
+        id: existingReaction.id,
+        value,
+      });
+      return res.json({
+        success: true,
+        updated: true,
+        rating: updateRes.updateReaction,
+        message: "Rating updated successfully",
+      });
     }
 
-    // 3️⃣ Create new rating
-    const mutation = `
+    // 4️⃣ Create new rating
+    const createMutation = `
       mutation CreateRating($reactionTypeId: ID!, $productId: ID!, $userId: ID!, $value: Int!) {
         createReaction(
           data: {
@@ -77,20 +95,23 @@ router.post("/", async (req: Request, res: Response) => {
         }
       }
     `;
-
-    const result = await graphqlRequest(mutation, {
+    const createRes = await graphqlRequest(createMutation, {
       reactionTypeId: rateType.id,
       productId,
       userId,
       value,
     });
 
-    res.json({ success: true, rating: result.createReaction });
+    return res.json({
+      success: true,
+      created: true,
+      rating: createRes.createReaction,
+      message: "Rating created successfully",
+    });
   } catch (error) {
-    console.error("Failed to save product rating:", error);
-    res.status(500).json({ success: false, error: "Failed to save rating" });
+    console.error("Failed to save or update product rating:", error);
+    res.status(500).json({ success: false, error: "Failed to save or update rating" });
   }
 });
-
 
 export default router;
