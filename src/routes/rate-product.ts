@@ -1,4 +1,3 @@
-// src/routes/rate-product.ts
 import express, { Request, Response } from "express";
 import { graphqlRequest } from "../../lib/graphqlClient";
 
@@ -8,15 +7,52 @@ router.post("/", async (req: Request, res: Response) => {
   const { userId, productId, value } = req.body;
 
   if (!userId || !productId || value === undefined) {
-    return res.status(400).json({ success: false, error: "userId, productId, and value are required" });
+    return res.status(400).json({
+      success: false,
+      error: "userId, productId, and value are required",
+    });
   }
 
   if (typeof value !== "number" || value < 1) {
-    return res.status(400).json({ success: false, error: "Invalid rating value" });
+    return res
+      .status(400)
+      .json({ success: false, error: "Invalid rating value" });
   }
 
   try {
-    // 1️⃣ Fetch star reaction type for products
+    const purchaseCheckQuery = `
+query HasPurchasedProduct($userId: ID!, $productId: ID!) {
+  orderItems(
+    where: {
+      AND: [
+        { variant: { product: { id: { equals: $productId } } } },
+        { order: { 
+            user: { id: { equals: $userId } }, 
+            status: { not: { equals: "not_payed" } } 
+          } 
+        }
+      ]
+    }
+  ) {
+    id
+  }
+}
+`;
+
+    const purchaseRes = await graphqlRequest(purchaseCheckQuery, {
+      userId,
+      productId,
+    });
+    const hasPurchased = purchaseRes.orderItems?.length > 0;
+
+    if (!hasPurchased) {
+      return res.status(403).json({
+        success: false,
+        error: "You can only rate products you have purchased.",
+      });
+    }
+
+    // 2️⃣ Fetch star reaction type for products
     const typeQuery = `
       query ReactionTypesForProduct {
         reactionSettings(where: { module: { equals: "product" } }) {
@@ -33,14 +69,20 @@ router.post("/", async (req: Request, res: Response) => {
     const rateType = reactionTypes.find((r: any) => r.type === "star");
 
     if (!rateType) {
-      return res.status(400).json({ success: false, error: "Rate reaction type not found for products" });
+      return res.status(400).json({
+        success: false,
+        error: "Rate reaction type not found for products",
+      });
     }
 
     if (value > rateType.maxStars) {
-      return res.status(400).json({ success: false, error: `Rating cannot exceed ${rateType.maxStars} stars` });
+      return res.status(400).json({
+        success: false,
+        error: `Rating cannot exceed ${rateType.maxStars} stars`,
+      });
     }
 
-    // 2️⃣ Check if user already rated this product
+    // 3️⃣ Check if user already rated this product
     const checkQuery = `
       query CheckReaction($userId: ID!, $productId: ID!) {
         reactions(where: { 
@@ -57,7 +99,7 @@ router.post("/", async (req: Request, res: Response) => {
     const checkRes = await graphqlRequest(checkQuery, { userId, productId });
     const existingReaction = checkRes.reactions?.[0];
 
-    // 3️⃣ If rating exists, update it — otherwise create a new one
+    // 4️⃣ If rating exists, update it
     if (existingReaction) {
       const updateMutation = `
         mutation UpdateRating($id: ID!, $value: Int!) {
@@ -79,7 +121,7 @@ router.post("/", async (req: Request, res: Response) => {
       });
     }
 
-    // 4️⃣ Create new rating
+    // 5️⃣ Otherwise, create a new one
     const createMutation = `
       mutation CreateRating($reactionTypeId: ID!, $productId: ID!, $userId: ID!, $value: Int!) {
         createReaction(
@@ -110,7 +152,9 @@ router.post("/", async (req: Request, res: Response) => {
     });
   } catch (error) {
     console.error("Failed to save or update product rating:", error);
-    res.status(500).json({ success: false, error: "Failed to save or update rating" });
+    res
+      .status(500)
+      .json({ success: false, error: "Failed to save or update rating" });
   }
 });
 

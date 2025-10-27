@@ -30,7 +30,6 @@ router.get("/:productId", async (req: Request, res: Response) => {
     const rateType = reactionTypes.find((r: any) => r.type === "star");
 
     if (!rateType) {
-      // No star type found, return empty rating
       return res.json({
         productId,
         totalRatings: 0,
@@ -38,13 +37,17 @@ router.get("/:productId", async (req: Request, res: Response) => {
         average: 0,
         userRating: null,
         maxStars: 5,
+        canRate: false,
       });
     }
 
     // 2️⃣ Fetch all reactions for this product
     const reactionsQuery = `
       query Ratings($productId: ID!) {
-        reactions(where: { product: { id: { equals: $productId } }, reactionType: { id: { equals: "${rateType.id}" } } }) {
+        reactions(where: { 
+          product: { id: { equals: $productId } }, 
+          reactionType: { id: { equals: "${rateType.id}" } } 
+        }) {
           value
           user { id }
         }
@@ -67,6 +70,31 @@ router.get("/:productId", async (req: Request, res: Response) => {
       ? reactions.find((r: any) => r.user?.id === userId)?.value ?? null
       : null;
 
+    // 3️⃣ Check if user can rate (has purchased)
+    let canRate = false;
+    if (userId) {
+      const purchaseCheckQuery = `
+        query HasPurchasedProduct($userId: ID!, $productId: ID!) {
+          orderItems(
+            where: {
+              AND: [
+                { variant: { product: { id: { equals: $productId } } } },
+                { order: { 
+                    user: { id: { equals: $userId } }, 
+                    status: { not: { equals: "not_payed" } } 
+                  } 
+                }
+              ]
+            }
+          ) {
+            id
+          }
+        }
+      `;
+      const purchaseRes = await graphqlRequest(purchaseCheckQuery, { userId, productId });
+      canRate = purchaseRes.orderItems?.length > 0;
+    }
+
     return res.json({
       productId,
       totalRatings,
@@ -74,6 +102,7 @@ router.get("/:productId", async (req: Request, res: Response) => {
       average,
       userRating,
       maxStars: rateType.maxStars || 5,
+      canRate,
     });
   } catch (error) {
     console.error("Failed to fetch product ratings:", error);
@@ -84,6 +113,7 @@ router.get("/:productId", async (req: Request, res: Response) => {
       average: 0,
       userRating: null,
       maxStars: 5,
+      canRate: false,
     });
   }
 });
