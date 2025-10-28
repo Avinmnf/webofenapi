@@ -3,7 +3,6 @@ import express from 'express';
 import { graphqlRequest } from '../../lib/graphqlClient';
 
 const router = express.Router();
-
 router.post('/', async (req, res) => {
   const { name, email, password, phone } = req.body;
 
@@ -12,8 +11,8 @@ router.post('/', async (req, res) => {
   }
 
   try {
-    // بررسی وجود کاربر با شماره تلفن
-    const checkUser = await graphqlRequest(`
+    // Check if phone exists
+    const checkPhone = await graphqlRequest(`
       query ($phone: String!) {
         users(where: { phone: { equals: $phone } }) {
           id
@@ -21,11 +20,26 @@ router.post('/', async (req, res) => {
       }
     `, { phone });
 
-    if (checkUser?.users?.length) {
+    if (checkPhone?.users?.length) {
       return res.status(400).json({ message: 'این شماره تلفن قبلاً در سامانه ثبت شده است' });
     }
 
-    // ایجاد کاربر جدید با نقش پیش‌فرض client
+    // Check if email exists (only if email was provided)
+    if (email) {
+      const checkEmail = await graphqlRequest(`
+        query ($email: String!) {
+          users(where: { email: { equals: $email } }) {
+            id
+          }
+        }
+      `, { email });
+
+      if (checkEmail?.users?.length) {
+        return res.status(400).json({ message: 'این ایمیل قبلاً در سامانه ثبت شده است' });
+      }
+    }
+
+    // Create user
     const response = await graphqlRequest(`
       mutation ($data: UserCreateInput!) {
         createUser(data: $data) {
@@ -38,7 +52,7 @@ router.post('/', async (req, res) => {
     `, {
       data: {
         name,
-        email: email || `${phone}@guest.com`, // اگر ایمیل داده نشده باشه، ایمیل فرضی بساز
+        email: email || `${phone}@guest.com`,
         password,
         phone,
         role: { connect: { name: 'client' } }
@@ -49,8 +63,17 @@ router.post('/', async (req, res) => {
 
   } catch (error: any) {
     console.error('Signup error:', error);
+
+    // Handle Prisma unique constraint error just in case
+    if (error?.graphQLErrors?.[0]?.extensions?.code === 'KS_PRISMA_ERROR' &&
+        error.graphQLErrors[0].extensions?.prisma?.code === 'P2002') {
+      const field = error.graphQLErrors[0].extensions.prisma.target?.[0];
+      return res.status(400).json({ message: field === 'email' ? 'این ایمیل قبلاً در سامانه ثبت شده است' : 'این شماره تلفن قبلاً در سامانه ثبت شده است' });
+    }
+
     res.status(500).json({ message: 'Server error during signup' });
   }
 });
+
 
 export default router;

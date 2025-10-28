@@ -22,6 +22,7 @@ router.get("/", async (req, res) => {
       slug
       description
       imageUrl
+      videoUrl
       galleryUrls
       createdAt
       category { id title }

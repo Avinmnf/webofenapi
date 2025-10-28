@@ -38,6 +38,7 @@ router.get("/", async (req, res) => {
           title
           slug
           imageUrl
+          videoUrl
           imageAlt
           description
           content

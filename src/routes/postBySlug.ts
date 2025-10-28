@@ -24,6 +24,7 @@ type Post = {
   content: string;
   description?: string;
   imageUrl?: string;
+  videoUrl?: string;
   imageAlt?: string;
   createdAt: string;
   category?: { id: string; title: string };
@@ -190,6 +191,7 @@ router.get("/:slug", async (req, res) => {
         content
         description
         imageUrl
+        videoUrl
         imageAlt
         createdAt
         category { id title }
@@ -202,6 +204,7 @@ router.get("/:slug", async (req, res) => {
             title
             slug
             imageUrl
+            videoUrl
           }
         }
       }
