@@ -34,7 +34,6 @@ import guesttokenRouter from './routes/guestToken'
 import getviewbyslug from './routes/getviewbyslug'
 import ticketsRouter from './routes/tickets'
 import validateCouponRouter from './routes/validateCoupon'
-import zarinpalRouter from './routes/zarinpal'
 import vipdeadlineRouter from './routes/vipdeadline'
 import formRouter from './routes/form'
 import reactionsRouter from './routes/reactions'
@@ -100,7 +99,6 @@ app.use('/related-products', apiKeyMiddleware, relatedProductsRouter);
 app.use('/related-posts', relatedPostsRouter);
 app.use('/tickets', ticketsRouter);
 app.use('/validateCoupon', validateCouponRouter);
-app.use('/zarinpal', zarinpalRouter);
 app.use('/vipdeadline', vipdeadlineRouter);
 app.use('/form', formRouter);
 app.use('/reactions', reactionsRouter);
