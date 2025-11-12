@@ -23,6 +23,8 @@ type Post = {
   slug: string;
   content: string;
   description?: string;
+  seoDescription?: string;
+  seoTitle?: string;
   imageUrl?: string;
   videoUrl?: string;
   imageAlt?: string;
@@ -190,6 +192,8 @@ router.get("/:slug", async (req, res) => {
         slug
         content
         description
+        seoTitle
+        seoDescription
         imageUrl
         videoUrl
         imageAlt

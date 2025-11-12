@@ -6,9 +6,9 @@ const router = express.Router();
 // استفاده از require برای jsdom
 let JSDOM: any;
 try {
-  JSDOM = require('jsdom').JSDOM;
+  JSDOM = require("jsdom").JSDOM;
 } catch (error) {
-  console.warn('jsdom not installed, TOC functionality will be disabled');
+  console.warn("jsdom not installed, TOC functionality will be disabled");
 }
 
 type Variant = {
@@ -32,6 +32,8 @@ type Product = {
   title: string;
   slug: string;
   description: string;
+  seoDescription?: string;
+  seoTitle?: string;
   content: string;
   imageUrl?: string;
   videoUrl?: string;
@@ -46,34 +48,37 @@ type Product = {
 // تابع برای پاکسازی HTML و حذف تگ‌های اضافی
 function cleanHTMLContent(htmlContent: string): string {
   try {
-    if (!htmlContent || typeof htmlContent !== 'string') {
+    if (!htmlContent || typeof htmlContent !== "string") {
       return htmlContent;
     }
 
     // حذف تگ‌های html و body
     let cleanedContent = htmlContent
-      .replace(/<html[^>]*>/gi, '')
-      .replace(/<\/html>/gi, '')
-      .replace(/<body[^>]*>/gi, '')
-      .replace(/<\/body>/gi, '')
-      .replace(/<head[^>]*>[\s\S]*?<\/head>/gi, '');
+      .replace(/<html[^>]*>/gi, "")
+      .replace(/<\/html>/gi, "")
+      .replace(/<body[^>]*>/gi, "")
+      .replace(/<\/body>/gi, "")
+      .replace(/<head[^>]*>[\s\S]*?<\/head>/gi, "");
 
     // حذف style و class از تمام تگ‌ها
-    cleanedContent = cleanedContent.replace(/(<[^>]+)( style="[^"]*"| class="[^"]*")/gi, '$1');
+    cleanedContent = cleanedContent.replace(
+      /(<[^>]+)( style="[^"]*"| class="[^"]*")/gi,
+      "$1"
+    );
 
     // حذف style و class به صورت تکی
     cleanedContent = cleanedContent
-      .replace(/\s+style="[^"]*"/gi, '')
-      .replace(/\s+class="[^"]*"/gi, '');
+      .replace(/\s+style="[^"]*"/gi, "")
+      .replace(/\s+class="[^"]*"/gi, "");
 
     return cleanedContent.trim();
   } catch (error) {
-    console.error('Error cleaning HTML content:', error);
+    console.error("Error cleaning HTML content:", error);
     return htmlContent;
   }
 }
 function generateIdFromText(text: string): string {
-  if (!text || typeof text !== 'string') {
+  if (!text || typeof text !== "string") {
     return `heading-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
   }
 
@@ -81,13 +86,13 @@ function generateIdFromText(text: string): string {
   let id = text
     .toLowerCase()
     // حذف تگ‌های HTML
-    .replace(/<[^>]*>/g, '')
+    .replace(/<[^>]*>/g, "")
     // حذف کاراکترهای غیرمجاز
-    .replace(/[^\w\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\s-]/g, '')
+    .replace(/[^\w\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\s-]/g, "")
     // جایگزینی فاصله‌ها و underline با خط تیره
-    .replace(/[\s_]+/g, '-')
+    .replace(/[\s_]+/g, "-")
     // حذف خط تیره از ابتدا و انتها
-    .replace(/^-+|-+$/g, '')
+    .replace(/^-+|-+$/g, "")
     // محدود کردن طول
     .substring(0, 50);
 
@@ -99,9 +104,12 @@ function generateIdFromText(text: string): string {
   return id;
 }
 // تابع برای پردازش HTML با regex (بدون نیاز به jsdom)
-function processHTMLContent(htmlContent: string): { toc: TOCItem[]; modifiedContent: string } {
+function processHTMLContent(htmlContent: string): {
+  toc: TOCItem[];
+  modifiedContent: string;
+} {
   try {
-    if (!htmlContent || typeof htmlContent !== 'string') {
+    if (!htmlContent || typeof htmlContent !== "string") {
       return { toc: [], modifiedContent: htmlContent };
     }
 
@@ -123,21 +131,21 @@ function processHTMLContent(htmlContent: string): { toc: TOCItem[]; modifiedCont
     for (let i = matches.length - 1; i >= 0; i--) {
       const [fullMatch, level, attributes, text] = matches[i];
       const trimmedText = text.trim();
-      
+
       if (!trimmedText) continue;
 
       // بررسی اگر id وجود دارد
       const existingIdMatch = attributes.match(/id=["']([^"']+)["']/i);
-      let id = existingIdMatch ? existingIdMatch[1] : '';
+      let id = existingIdMatch ? existingIdMatch[1] : "";
 
       // اگر id وجود ندارد، ایجاد کنیم
       if (!id) {
         id = generateIdFromText(trimmedText) || `heading-${idCounter++}`;
-        
+
         // اضافه کردن id به تگ (با حذف style و class موجود)
         let cleanAttributes = attributes
-          .replace(/\s+style="[^"]*"/gi, '')
-          .replace(/\s+class="[^"]*"/gi, '')
+          .replace(/\s+style="[^"]*"/gi, "")
+          .replace(/\s+class="[^"]*"/gi, "")
           .trim();
 
         if (cleanAttributes) {
@@ -147,20 +155,24 @@ function processHTMLContent(htmlContent: string): { toc: TOCItem[]; modifiedCont
         }
 
         const newTag = `<h${level}${cleanAttributes}>${text}</h${level}>`;
-        modifiedContent = modifiedContent.substring(0, matches[i].index) + 
-                         newTag + 
-                         modifiedContent.substring(matches[i].index + fullMatch.length);
+        modifiedContent =
+          modifiedContent.substring(0, matches[i].index) +
+          newTag +
+          modifiedContent.substring(matches[i].index + fullMatch.length);
       } else {
         // اگر id وجود دارد، فقط style و class رو حذف کنیم
         const cleanAttributes = attributes
-          .replace(/\s+style="[^"]*"/gi, '')
-          .replace(/\s+class="[^"]*"/gi, '')
+          .replace(/\s+style="[^"]*"/gi, "")
+          .replace(/\s+class="[^"]*"/gi, "")
           .trim();
 
-        const newTag = `<h${level}${cleanAttributes ? ' ' + cleanAttributes : ''}>${text}</h${level}>`;
-        modifiedContent = modifiedContent.substring(0, matches[i].index) + 
-                         newTag + 
-                         modifiedContent.substring(matches[i].index + fullMatch.length);
+        const newTag = `<h${level}${
+          cleanAttributes ? " " + cleanAttributes : ""
+        }>${text}</h${level}>`;
+        modifiedContent =
+          modifiedContent.substring(0, matches[i].index) +
+          newTag +
+          modifiedContent.substring(matches[i].index + fullMatch.length);
       }
 
       // اضافه کردن به TOC
@@ -168,7 +180,7 @@ function processHTMLContent(htmlContent: string): { toc: TOCItem[]; modifiedCont
         id: id,
         text: trimmedText,
         tag: `h${level}`,
-        level: parseInt(level)
+        level: parseInt(level),
       });
     }
 
@@ -177,7 +189,7 @@ function processHTMLContent(htmlContent: string): { toc: TOCItem[]; modifiedCont
 
     return { toc: toc.reverse(), modifiedContent: finalContent };
   } catch (error) {
-    console.error('Error processing HTML content with regex:', error);
+    console.error("Error processing HTML content with regex:", error);
     return { toc: [], modifiedContent: htmlContent };
   }
 }
@@ -200,6 +212,8 @@ router.get("/:slug", async (req, res) => {
           title
           slug
           description
+          seoDescription
+          seoTitle
           content
           imageUrl
           videoUrl
@@ -228,36 +242,46 @@ router.get("/:slug", async (req, res) => {
     }
 
     // پردازش محتوای HTML و تولید TOC
-    const { toc, modifiedContent } = processHTMLContent(productData.content || '');
+    const { toc, modifiedContent } = processHTMLContent(
+      productData.content || ""
+    );
     console.log("📋 Generated TOC with", toc.length, "items");
 
     const variants: Variant[] = (productData.variants || []).map((v: any) => {
       const stock: number = Array.isArray(v.stockTransactions)
-        ? v.stockTransactions.reduce((sum: number, tx: any) => sum + (tx.quantity ?? 0), 0)
+        ? v.stockTransactions.reduce(
+            (sum: number, tx: any) => sum + (tx.quantity ?? 0),
+            0
+          )
         : 0;
 
-      const price: number =
-        Array.isArray(v.prices)
-          ? v.prices
+      const price: number = Array.isArray(v.prices)
+        ? v.prices
             .filter((p: any) => p.priceType === "regular")
-            .sort((a: any, b: any) => (b.createdAt || "").localeCompare(a.createdAt || ""))
+            .sort((a: any, b: any) =>
+              (b.createdAt || "").localeCompare(a.createdAt || "")
+            )
             .map((p: any) => p.amount ?? 0)[0] ?? 0
-          : 0;
+        : 0;
 
       return { ...v, stock, price };
     });
 
-    const product: Product = { 
-      ...productData, 
+    const product: Product = {
+      ...productData,
       variants,
       toc,
-      modifiedContent // محتوای修改 شده با IDها
+      modifiedContent, // محتوای修改 شده با IDها
     };
-    
+
     console.log("✅ Product response with TOC and modified content");
     return res.json({ product });
   } catch (err: any) {
-    console.error("❌ Server error fetching product by slug:", err.message, err.stack);
+    console.error(
+      "❌ Server error fetching product by slug:",
+      err.message,
+      err.stack
+    );
     return res.status(500).json({
       error: "Server error fetching product",
       details: err.message,
