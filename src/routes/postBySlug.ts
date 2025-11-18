@@ -198,6 +198,7 @@ router.get("/:slug", async (req, res) => {
         videoUrl
         imageAlt
         createdAt
+        faqs { question answer id}
         category { id title }
         tags { name }
         relatedCategories {
@@ -229,7 +230,7 @@ router.get("/:slug", async (req, res) => {
     }
 
     const { toc, modifiedContent } = processHTMLContent(postData.content || "");
-
+console.log(postData)
     const post: Post = {
       ...postData,
       toc,
